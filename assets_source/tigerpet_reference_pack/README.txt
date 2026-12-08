@@ -1,0 +1,1 @@
+Reference-derived starter sprites: 63 PNG frames, 25 states, 32x32 RGBA. Some poses are reused and some optional props remain baked in; see manifest provisional flags and development prompt. Original approved reference included. Not a verified production animation set.

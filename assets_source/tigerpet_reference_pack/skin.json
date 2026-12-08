@@ -1,0 +1,251 @@
+{
+  "name": "White Tiger",
+  "frame_size": [
+    32,
+    32
+  ],
+  "anchor": [
+    16,
+    30
+  ],
+  "animations": {
+    "idle": {
+      "frames": [
+        "idle/00.png",
+        "idle/01.png",
+        "idle/02.png",
+        "idle/03.png"
+      ],
+      "duration_ms": 350,
+      "loop": true,
+      "provisional": false
+    },
+    "blink": {
+      "frames": [
+        "blink/00.png",
+        "blink/01.png"
+      ],
+      "duration_ms": 350,
+      "loop": false,
+      "provisional": false
+    },
+    "look": {
+      "frames": [
+        "look/00.png",
+        "look/01.png",
+        "look/02.png",
+        "look/03.png"
+      ],
+      "duration_ms": 350,
+      "loop": false,
+      "provisional": false
+    },
+    "walk": {
+      "frames": [
+        "walk/00.png",
+        "walk/01.png",
+        "walk/02.png",
+        "walk/03.png"
+      ],
+      "duration_ms": 180,
+      "loop": true,
+      "provisional": false
+    },
+    "run": {
+      "frames": [
+        "run/00.png",
+        "run/01.png",
+        "run/02.png",
+        "run/03.png"
+      ],
+      "duration_ms": 180,
+      "loop": true,
+      "provisional": false
+    },
+    "sit": {
+      "frames": [
+        "sit/00.png"
+      ],
+      "duration_ms": 350,
+      "loop": true,
+      "provisional": false
+    },
+    "lie": {
+      "frames": [
+        "lie/00.png",
+        "lie/01.png"
+      ],
+      "duration_ms": 350,
+      "loop": false,
+      "provisional": false
+    },
+    "sleep": {
+      "frames": [
+        "sleep/00.png",
+        "sleep/01.png",
+        "sleep/02.png",
+        "sleep/03.png"
+      ],
+      "duration_ms": 350,
+      "loop": true,
+      "provisional": false
+    },
+    "wake": {
+      "frames": [
+        "wake/00.png",
+        "wake/01.png"
+      ],
+      "duration_ms": 350,
+      "loop": false,
+      "provisional": false
+    },
+    "happy": {
+      "frames": [
+        "happy/00.png",
+        "happy/01.png",
+        "happy/02.png"
+      ],
+      "duration_ms": 350,
+      "loop": false,
+      "provisional": false
+    },
+    "pounce": {
+      "frames": [
+        "pounce/00.png",
+        "pounce/01.png",
+        "pounce/02.png"
+      ],
+      "duration_ms": 350,
+      "loop": false,
+      "provisional": false
+    },
+    "play": {
+      "frames": [
+        "play/00.png",
+        "play/01.png",
+        "play/02.png",
+        "play/03.png"
+      ],
+      "duration_ms": 350,
+      "loop": false,
+      "provisional": true
+    },
+    "eat": {
+      "frames": [
+        "eat/00.png",
+        "eat/01.png",
+        "eat/02.png"
+      ],
+      "duration_ms": 350,
+      "loop": false,
+      "provisional": true
+    },
+    "scratch": {
+      "frames": [
+        "scratch/00.png",
+        "scratch/01.png"
+      ],
+      "duration_ms": 350,
+      "loop": false,
+      "provisional": true
+    },
+    "yawn": {
+      "frames": [
+        "yawn/00.png",
+        "yawn/01.png"
+      ],
+      "duration_ms": 350,
+      "loop": false,
+      "provisional": false
+    },
+    "love": {
+      "frames": [
+        "love/00.png",
+        "love/01.png"
+      ],
+      "duration_ms": 350,
+      "loop": false,
+      "provisional": true
+    },
+    "confused": {
+      "frames": [
+        "confused/00.png"
+      ],
+      "duration_ms": 350,
+      "loop": false,
+      "provisional": false
+    },
+    "alert": {
+      "frames": [
+        "alert/00.png"
+      ],
+      "duration_ms": 350,
+      "loop": false,
+      "provisional": false
+    },
+    "think": {
+      "frames": [
+        "think/00.png"
+      ],
+      "duration_ms": 350,
+      "loop": false,
+      "provisional": false
+    },
+    "jump": {
+      "frames": [
+        "jump/00.png",
+        "jump/01.png",
+        "jump/02.png"
+      ],
+      "duration_ms": 350,
+      "loop": false,
+      "provisional": true
+    },
+    "fall": {
+      "frames": [
+        "fall/00.png",
+        "fall/01.png"
+      ],
+      "duration_ms": 350,
+      "loop": false,
+      "provisional": true
+    },
+    "land": {
+      "frames": [
+        "land/00.png",
+        "land/01.png"
+      ],
+      "duration_ms": 350,
+      "loop": false,
+      "provisional": true
+    },
+    "drag": {
+      "frames": [
+        "drag/00.png",
+        "drag/01.png"
+      ],
+      "duration_ms": 350,
+      "loop": false,
+      "provisional": true
+    },
+    "annoyed": {
+      "frames": [
+        "annoyed/00.png",
+        "annoyed/01.png"
+      ],
+      "duration_ms": 350,
+      "loop": false,
+      "provisional": true
+    },
+    "stretch": {
+      "frames": [
+        "stretch/00.png",
+        "stretch/01.png",
+        "stretch/02.png"
+      ],
+      "duration_ms": 350,
+      "loop": false,
+      "provisional": true
+    }
+  }
+}

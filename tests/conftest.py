@@ -1,0 +1,51 @@
+import random
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+
+from tigerpet.config import Settings  # noqa: E402
+from tigerpet.physics import Rect, World  # noqa: E402
+from tigerpet.skin import default_skin_dir, load_manifest  # noqa: E402
+
+
+@pytest.fixture(scope="session")
+def skin():
+    return load_manifest(default_skin_dir())
+
+
+@pytest.fixture
+def world():
+    return World([Rect(0, 0, 1920, 1040, "main")])
+
+
+@pytest.fixture
+def two_screens():
+    # a 1080p main screen and a smaller one to the right, bottom-aligned differently
+    return World([Rect(0, 0, 1920, 1040, "main"), Rect(1920, 200, 1280, 760, "side")])
+
+
+@pytest.fixture
+def make_pet(skin, world):
+    from tigerpet.pet import PetController
+
+    def factory(seed=1, w=None, **settings_kw):
+        s = Settings(**settings_kw)
+        pet = PetController(skin, s, w or world, rng=random.Random(seed))
+        pet.place(900)
+        pet.start(0.0)
+        return pet
+
+    return factory
+
+
+def run(pet, start, end, step=None):
+    """Simulate the app timer: tick at the controller's own requested pace."""
+    t = start
+    while t < end:
+        pet.tick(t)
+        t += step if step else pet.next_wakeup_ms(t)
+    return t
