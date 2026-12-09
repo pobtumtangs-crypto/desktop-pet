@@ -545,7 +545,7 @@ SIDE_TAIL_DOWN = [
 
 
 def side_frame(legs, eyes="open", mouth="small", tail="up", body_dy=0, head_dy=0,
-               head_dx=0, body_len=21, body_h=7, tail_dx=0, tail_dy=0) -> Canvas:
+               head_dx=0, body_len=21, body_h=7, tail_dx=0, tail_dy=0, cheeks="normal") -> Canvas:
     """Generic side-view standing/walking/running frame.
 
     legs: list of (x, lift, far) for each leg; lift raises the foot.
@@ -571,7 +571,7 @@ def side_frame(legs, eyes="open", mouth="small", tail="up", body_dy=0, head_dy=0
     for x, lift, far, *rest in legs:  # near legs in front of the body
         if not far:
             leg(c, x, by1 - 1, GROUND - lift, slant=rest[0] if rest else 0)
-    paste_canvas(c, head(eyes, mouth), hx, hy)
+    paste_canvas(c, head(eyes, mouth, cheeks=cheeks), hx, hy)
     return c
 
 
@@ -1499,6 +1499,14 @@ def wave_frame(i: int) -> Canvas:
     return c
 
 
+def nuzzle_frame(i: int) -> Canvas:
+    """Head lowered and pushed forward, rubbing cheeks up and down with a friend; eyes shut, blushing."""
+    legs = [(8, 0, True), (19, 0, True), (4, 0, False), (23, 0, False)]
+    head_dx, head_dy, eyes, mouth, tail = ((-1, 2, "closed", "smile", "up"), (-2, 3, "closed", "smile", "up2"),
+                                           (-2, 1, "happy", "smile", "up"), (-1, 3, "closed", "small", "up2"))[i]
+    return side_frame(legs, eyes, mouth, tail, head_dx=head_dx, head_dy=head_dy, cheeks="blush")
+
+
 def headbump_frame(i: int) -> Canvas:
     legs = [(8, 0, True), (19, 0, True), (4, 0, False), (23, 0, False)]
     if i == 0:
@@ -1588,6 +1596,7 @@ def build_animations():
     A["cuddle"] = ([loaf_frame("happy", "smile", cheeks="blush", breathe=0), loaf_frame("closed", "smile", cheeks="blush", head_drop=1, breathe=1, head_dx=1),
                     loaf_frame("happy", "smile", cheeks="blush", breathe=1), loaf_frame("closed", "smile", cheeks="blush", head_drop=1, head_dx=1)],
                    [600, 600, 600, 600], True, (14, 15))
+    A["nuzzle"] = ([nuzzle_frame(i) for i in range(4)], [260, 260, 260, 260], True, side_anchor)
     A["headbump"] = ([headbump_frame(i) for i in range(4)], [220, 140, 180, 300], False, side_anchor)
     A["groom"] = ([sit_frame("closed", "tongue", tail="up", paw="up"), sit_frame("closed", "small", tail="right", paw="up"),
                    sit_frame("half", "tongue", tail="up", paw="up"), sit_frame("closed", "small", tail="left", paw="up")],

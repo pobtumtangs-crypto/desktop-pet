@@ -155,7 +155,7 @@ def test_the_greeting_is_a_nose_touch_and_head_rub_not_a_wave():
     assert len(together) * DT >= 2.5                             # both rub heads for a few seconds
     for pair in together:
         a, b = pair[IDS[0]], pair[IDS[1]]
-        assert abs(a["x"] - b["x"]) <= 22 and a["d"] == -b["d"]  # face to face, noses touching
+        assert 23 <= abs(a["x"] - b["x"]) <= 31 and a["d"] == -b["d"]   # face to face, cheek to cheek
         assert a["act"] == b["act"] == "love"
 
 

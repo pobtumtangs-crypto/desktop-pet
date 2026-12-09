@@ -11,7 +11,7 @@ from tigerpet.skin import available_skins, load_manifest, skin_dir_for
 from tigerpet_net.protocol import ANIMATIONS
 
 WORLD = Path(__file__).resolve().parents[1] / "src" / "tigerpet" / "assets" / "world"
-ONLINE_ONLY = ("wave", "cuddle", "headbump", "groom", "dance", "playfight",
+ONLINE_ONLY = ("wave", "cuddle", "headbump", "groom", "dance", "playfight", "nuzzle",
                "portal_in", "portal_out", "celebrate")
 PROPS = ("fish", "gift_box", "portal_0", "heart", "star", "note", "yarn", "flower")
 GAME_ONLY = ("ball", "rope", "chest", "bush", "box", "barrel", "hurdle", "goal", "flag", "marker")
@@ -68,3 +68,15 @@ def test_minigame_art_is_gone():
         anims = load_manifest(skin_dir_for(skin_id)).animations
         for name in ("kick", "pull", "carry"):
             assert name not in anims, (skin_id, name)
+
+
+@pytest.mark.parametrize("skin_id", [s for s, _ in available_skins()])
+def test_nuzzle_is_four_different_frames_standing_on_the_shared_foot_line(skin_id):
+    skin = load_manifest(skin_dir_for(skin_id))
+    anim = skin.animations["nuzzle"]
+    assert len(anim.frames) == 4 and anim.loop
+    images = [Image.open(p).convert("RGBA") for p in anim.frames]
+    assert len({im.tobytes() for im in images}) == 4                    # the head really moves
+    for im in images:
+        rows = [y for y in range(32) if any(im.getpixel((x, y))[3] for x in range(32))]
+        assert max(rows) == skin.anchor[1] - 1                         # feet stay on the floor

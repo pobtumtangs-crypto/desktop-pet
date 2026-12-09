@@ -499,6 +499,25 @@
         15
       ]
     },
+    "nuzzle": {
+      "frames": [
+        "nuzzle/00.png",
+        "nuzzle/01.png",
+        "nuzzle/02.png",
+        "nuzzle/03.png"
+      ],
+      "durations_ms": [
+        260,
+        260,
+        260,
+        260
+      ],
+      "loop": true,
+      "emote_anchor": [
+        17,
+        12
+      ]
+    },
     "headbump": {
       "frames": [
         "headbump/00.png",

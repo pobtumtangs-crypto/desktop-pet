@@ -48,7 +48,7 @@ ANIMATIONS = (
     "play", "eat", "scratch", "yawn", "love", "confused", "alert", "think", "jump", "fall",
     "land", "drag", "annoyed", "stretch",
     # multiplayer additions
-    "wave", "cuddle", "headbump", "groom", "dance", "playfight",
+    "wave", "cuddle", "headbump", "groom", "dance", "playfight", "nuzzle",
     "portal_in", "portal_out", "celebrate",
 )
 ACTIVITY_KINDS = ("pomodoro", "movie", "group_sleep", "group_dance", "celebrate", "photo",

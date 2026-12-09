@@ -33,11 +33,12 @@ WALK = 44.0
 CALM_ANIMS = frozenset({"idle", "blink", "look", "walk", "sit", "lie", "yawn", "scratch", "think", "stretch"})
 
 # Face-to-face scenes as beats: kind -> [(seconds, anim a, anim b, gap, act word, facing)].
+# A gap is in room units, about one sprite pixel: 27 puts two lowered heads cheek to cheek.
 # facing "face": they look at each other; "same": side by side, looking the same way.
 BEATS = {
     # walk up, touch noses, rub heads and cheeks, then step back happy
-    "greet": [(0.8, "look", "look", 16.0, "love", "face"), (3.5, "nuzzle", "nuzzle", 13.0, "love", "face"),
-              (0.7, "happy", "happy", 24.0, "love", "face")],
+    "greet": [(0.9, "headbump", "headbump", 30.0, "love", "face"), (3.5, "nuzzle", "nuzzle", 27.0, "love", "face"),
+              (0.7, "happy", "happy", 34.0, "love", "face")],
     "wave": [(2.2, "wave", "wave", 46.0, "wave", "face")],                 # only when an owner asks
     "headbump": [(1.6, "headbump", "headbump", 26.0, "headbump", "face")],
     "groom": [(4.5, "groom", "sit", 14.0, "groom", "face")],
@@ -46,11 +47,11 @@ BEATS = {
     "play_fight": [(4.0, "playfight", "playfight", 16.0, "playfight", "face")],
     "cuddle": [(5.0, "cuddle", "cuddle", 14.0, "love", "face")],
     # sit shoulder to shoulder, turn for a little head rub, then sit together again
-    "sit_together": [(3.5, "sit", "sit", 18.0, "love", "same"), (2.0, "nuzzle", "nuzzle", 13.0, "love", "face"),
+    "sit_together": [(3.5, "sit", "sit", 18.0, "love", "same"), (2.0, "nuzzle", "nuzzle", 27.0, "love", "face"),
                      (3.5, "sit", "sit", 18.0, "love", "same")],
     # curl up nose to nose and fall asleep together
-    "snuggle_nap": [(1.5, "lie", "lie", 12.0, "love", "face"), (12.0, "sleep", "sleep", 12.0, "love", "face"),
-                    (0.8, "wake", "wake", 14.0, "love", "face")],
+    "snuggle_nap": [(1.5, "lie", "lie", 20.0, "love", "face"), (12.0, "sleep", "sleep", 20.0, "love", "face"),
+                    (0.8, "wake", "wake", 22.0, "love", "face")],
 }
 OTHER_KINDS = ("follow", "chase", "copy", "run_together")
 WEIGHTS = {"greet": 1.5, "follow": 1.5, "dance": 1.0, "chase": 1.2, "copy": 0.8, "run_together": 1.5,
