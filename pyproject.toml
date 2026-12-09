@@ -30,3 +30,4 @@ tigerpet = ["assets/skins/*/*.json", "assets/skins/*/*/*.png"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["src", "tests/mp"]
