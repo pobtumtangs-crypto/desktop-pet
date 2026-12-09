@@ -1,0 +1,13 @@
+.venv
+.git
+build
+dist
+docs
+assets_source
+tests
+tools
+packaging
+**/__pycache__
+*.db
+.env
+src/tigerpet

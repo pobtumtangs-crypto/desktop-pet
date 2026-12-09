@@ -58,6 +58,7 @@ def build() -> Path:
             t.add(DIST / "TigerPet", arcname="TigerPet")
             t.add(ROOT / "README.md", arcname="TigerPet/README.md")
             t.add(ROOT / "LICENSE", arcname="TigerPet/LICENSE")
+            t.add(ROOT / "packaging" / "icons" / "tigerpet.png", arcname="TigerPet/tigerpet.png")
     print("built", target, f"({target.stat().st_size / 2**20:.1f} MB)")
     return target
 

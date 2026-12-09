@@ -182,6 +182,10 @@ def main(argv: list[str] | None = None) -> None:
     import uvicorn
 
     public = cfg.host not in ("127.0.0.1", "localhost", "::1")
+    if public and cfg.production and not (args.ssl_keyfile or cfg.trust_proxy):
+        raise SystemExit("TIGERPET_PRODUCTION is set but the server would listen on a public address without TLS. "
+                         "Put it behind an HTTPS/WSS reverse proxy and set TIGERPET_TRUST_PROXY=1, or pass "
+                         "--ssl-keyfile/--ssl-certfile.")
     if public and not (args.ssl_keyfile or cfg.trust_proxy):
         print("WARNING: listening on a public address without TLS. Put the server behind an HTTPS/WSS "
               "reverse proxy (see docs/DEPLOYMENT.md) and set TIGERPET_TRUST_PROXY=1, or pass "

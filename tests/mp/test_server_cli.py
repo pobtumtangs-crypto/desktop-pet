@@ -72,3 +72,11 @@ def test_command_line_backup_and_restore(tmp_path, capsys):
     other = tmp_path / "new.db"
     main(["--db", str(other), "restore", str(dest)])
     assert other.exists() and "restored" in capsys.readouterr().out
+
+
+def test_production_refuses_a_public_address_without_tls(tmp_path, monkeypatch):
+    monkeypatch.setenv("TIGERPET_PRODUCTION", "1")
+    monkeypatch.delenv("TIGERPET_TRUST_PROXY", raising=False)
+    with pytest.raises(SystemExit) as exc:
+        main(["--host", "0.0.0.0", "--db", str(tmp_path / "x.db")])
+    assert "TLS" in str(exc.value)

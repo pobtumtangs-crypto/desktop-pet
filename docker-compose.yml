@@ -1,0 +1,46 @@
+# Local / LAN server:        docker compose up -d
+# Public server with HTTPS:  cp .env.example .env  (set TIGERPET_PUBLIC_HOST), then
+#                            docker compose --profile tls up -d
+services:
+  server:
+    build: .
+    image: tigerpet-server
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      TIGERPET_DB: /data/tigerpet.db
+      TIGERPET_HOST: 0.0.0.0
+    volumes:
+      - tigerpet-data:/data
+    # Without the tls profile the server is reachable only from this machine. For a LAN, change to "8765:8765".
+    ports:
+      - "127.0.0.1:8765:8765"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+
+  # Caddy gets a free Let's Encrypt certificate for TIGERPET_PUBLIC_HOST and proxies WSS to the server.
+  caddy:
+    profiles: [tls]
+    image: caddy:2
+    restart: unless-stopped
+    depends_on: [server]
+    environment:
+      TIGERPET_PUBLIC_HOST: ${TIGERPET_PUBLIC_HOST:?set TIGERPET_PUBLIC_HOST in .env}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  tigerpet-data:
+  caddy-data:
+  caddy-config:

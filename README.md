@@ -10,12 +10,16 @@ same style with the same 25 animations.
 
 ![TigerPet poses: white tiger, bunny, red fox, grey wolf and capybara](docs/preview.png)
 
-- Plain Python + PySide6 (Qt). No network access, no accounts, no AI or external APIs.
+- Plain Python + PySide6 (Qt). Fully offline by default: no network access, no accounts, no AI or external APIs.
+- Optional **online play** with friends (off until you turn it on, see below).
 - Pixel-perfect: art is drawn at 32 x 32 and only ever scaled by whole numbers,
   nearest-neighbour, also on HiDPI screens.
 - Light: about 0.4–0.7 % of one CPU core while active and ~78 MB RSS in our
   measurements (see [Performance](#performance)).
 - Works on its own; it does not need or talk to any other application.
+
+**Download and install:** see [docs/INSTALL.md](docs/INSTALL.md) for one-line
+installers (Windows, macOS, Linux), manual downloads and running from source.
 
 Platform support is **not** equal. Only Linux/X11 has been tested
 interactively; read [COMPATIBILITY.md](COMPATIBILITY.md) before relying on
@@ -48,6 +52,24 @@ sudo apt install libxcb-cursor0 libxkbcommon-x11-0 libxcb-icccm4 libxcb-image0 \
 Without a compositor (picom, KWin, Mutter, ...) X11 cannot draw transparent
 windows, so the tiger would sit on a black box. Every mainstream desktop
 environment runs one already.
+
+## Online play (optional)
+
+Turn it on under right-click → **Online…** and your pet can meet friends' pets:
+friend codes and requests, private rooms of up to eight, visits to each other's
+desktops through a pixel-art portal, six minigames (tag, race, football,
+hide-and-seek, tug of war, treasure hunt) that you can steer or let your pet play
+by itself, shared Pomodoro / movie / group activities, emotes, short messages
+and gifts. It is **off by default**; the pet works fully offline without it, and
+only the pet's position, animation and name ever leave your computer, never
+screenshots, files, keystrokes or raw mouse input.
+
+- How to use it, privacy and security limits: [docs/MULTIPLAYER.md](docs/MULTIPLAYER.md)
+- Run your own server (local, Docker, HTTPS/WSS, backup/restore): [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
+- Server on your machine in one line: `pip install -r requirements-server.txt && PYTHONPATH=src python -m tigerpet_server`
+
+Measured on the server side (details and caveats in [Online performance](#online-performance)):
+the numbers come from real WebSocket clients on one machine, so they exclude real network delay.
 
 ## Playing with it
 
@@ -196,6 +218,10 @@ drags, hovers and summons with real X input) ended with no crash and a clean
 exit. RSS stayed flat between 63.1 and 64.0 MB
 ([docs/soak_results.json](docs/soak_results.json)).
 
+## Online performance
+
+PERF_PLACEHOLDER
+
 ## Project layout
 
 ```
@@ -209,6 +235,9 @@ src/tigerpet/
   ui/                      Qt windows, sprite drawing, settings dialog
   app.py                   wires it all together: timer, menus, tray, command line
   assets/skins/<animal>/   frames and skin.json for each animal
+  net/, mp.py, ui/stage.py, ui/mp_window.py, ui/game_panel.py   online-play client (opt-in)
+src/tigerpet_net/          protocol, game and social rules shared by client and server (no Qt)
+src/tigerpet_server/       the multiplayer server (FastAPI + SQLite); never imports the client
 tools/build_sprites.py     regenerates every sprite from code (see ASSETS.md)
 packaging/                 PyInstaller spec, build script, icons
 ```
@@ -243,6 +272,9 @@ markings and colours. Contact sheets of every frame are in
 - Native Wayland runs in stationary mode, as described above.
 - Packages are unsigned.
 - Windows and macOS have only been exercised in CI. See COMPATIBILITY.md.
+- Online play: see "Security model and honest limitations" in docs/MULTIPLAYER.md. Notably, no
+  end-to-end encryption, bearer-key accounts, one server process, and it has been run for real
+  only on Linux; Windows and macOS clients are unit-tested in CI but not seen working with a server.
 
 ## Licence
 

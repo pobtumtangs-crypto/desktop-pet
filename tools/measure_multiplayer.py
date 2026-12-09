@@ -89,7 +89,7 @@ class Bot:
         self.uid = self.acct["user"]
         self.sent: dict[float, float] = {}          # x -> send time
         self.latencies: list[float] = []
-        self.watch: str | None = None               # uid whose poses we time
+        self.watch: "Bot | None" = None             # the bot whose poses we time
         self.snap_times: list[float] = []
         self.bytes_in = self.bytes_out = 0
         self.room: dict | None = None
@@ -137,8 +137,8 @@ class Bot:
                     if "g" in msg:
                         self.game = msg["g"]
                     for p in msg["p"]:
-                        if p[0] == self.watch:
-                            sent = self.sent.pop(p[1], None)
+                        if self.watch is not None and p[0] == self.watch.uid:
+                            sent = self.watch.sent.pop(p[1], None)
                             if sent is not None:
                                 self.latencies.append((now - sent) * 1000.0)
         except Exception:
@@ -186,7 +186,7 @@ async def server_scenario(base: str, pid: int, rooms: int, per_room: int, second
     everyone = [b for g in bots for b in g]
     assert all(b.room and len(b.room["members"]) == per_room for b in everyone), "rooms did not fill"
     for g in bots:                                     # the second bot times the first bot's poses
-        g[1].watch = g[0].uid
+        g[1].watch = g[0]
         for b in g:
             b.snap_times.clear()
             b.bytes_in = b.bytes_out = 0
