@@ -163,9 +163,9 @@ python packaging/build.py --smoke     # build, archive, then launch it for 3 s
 
 | OS | Output in `dist/` |
 | --- | --- |
-| Windows | `TigerPet-1.0.0-windows-x64.zip` with a single `TigerPet.exe` |
-| macOS | `TigerPet-1.0.0-macos-<arch>.zip` with `TigerPet.app` (menu-bar app, no Dock icon) |
-| Linux | `TigerPet-1.0.0-linux-x64.tar.gz`, a portable folder; run `TigerPet/TigerPet` |
+| Windows | `TigerPet-1.1.0-windows-x64.zip` with a single `TigerPet.exe` |
+| macOS | `TigerPet-1.1.0-macos-<arch>.zip` with `TigerPet.app` (menu-bar app, no Dock icon) |
+| Linux | `TigerPet-1.1.0-linux-x64.tar.gz`, a portable folder; run `TigerPet/TigerPet` |
 
 PyInstaller does not cross-compile: each package is built on its own OS.
 GitHub Actions ([.github/workflows/build.yml](.github/workflows/build.yml))

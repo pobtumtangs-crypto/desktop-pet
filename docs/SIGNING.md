@@ -52,7 +52,7 @@ xcrun notarytool submit TigerPet-notarise.zip --keychain-profile tigerpet-notary
 # 3. Staple the ticket so it also opens offline, then re-zip for release.
 xcrun stapler staple "$APP"
 spctl --assess --type execute --verbose "$APP"
-ditto -c -k --keepParent "$APP" dist/TigerPet-1.0.0-macos-$(uname -m).zip
+ditto -c -k --keepParent "$APP" dist/TigerPet-1.1.0-macos-$(uname -m).zip
 ```
 
 `--deep` is acceptable for a PyInstaller bundle. If notarisation complains about
@@ -71,5 +71,5 @@ notary credentials as secrets, and run the commands above after
 Whatever the platform, publish checksums with each release:
 
 ```bash
-shasum -a 256 dist/TigerPet-1.0.0-*  > SHA256SUMS.txt
+shasum -a 256 dist/TigerPet-1.1.0-*  > SHA256SUMS.txt
 ```

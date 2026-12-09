@@ -189,6 +189,7 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v5
       - uses: actions/download-artifact@v6
         with:
           path: packages
@@ -202,10 +203,20 @@ jobs:
             [ "$stable" = "$f" ] || cp "$f" "$stable"
           done
           ls -l
+      - name: Checksums
+        run: cd packages && sha256sum TigerPet-* > SHA256SUMS.txt && cat SHA256SUMS.txt
+      - name: Release notes
+        run: |
+          {
+            echo "**Unsigned builds.** Windows SmartScreen and macOS Gatekeeper will warn the first time (see docs/SIGNING.md)."
+            echo "Read COMPATIBILITY.md for what has and has not been tested on each system. Verify downloads with SHA256SUMS.txt."
+            echo
+            cat CHANGELOG.md
+          } > release-notes.md
       - name: Create a draft release with the packages
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" packages/* --repo "$GITHUB_REPOSITORY" \
             --draft --title "TigerPet $GITHUB_REF_NAME" \
-            --notes "Unsigned builds. See docs/SIGNING.md and COMPATIBILITY.md before sharing."
+            --notes-file release-notes.md
