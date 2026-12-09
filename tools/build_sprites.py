@@ -1033,7 +1033,7 @@ def main() -> int:
         "schema": 2,
         "id": "white_tiger",
         "name": "White Tiger",
-        "author": "TigerPet project (redrawn from approved_reference.jpg)",
+        "author": "Ben (redrawn from approved_reference.jpg)",
         "frame_size": [SIZE, SIZE],
         "anchor": [16, GROUND + 1],
         "facing": "left",

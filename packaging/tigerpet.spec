@@ -22,7 +22,7 @@ EXCLUDES = [
 a = Analysis(
     [str(ROOT / "packaging" / "launcher.py")],
     pathex=[str(SRC)],
-    datas=[(str(SRC / "tigerpet" / "assets"), "tigerpet/assets")],
+    datas=[(str(SRC / "tigerpet" / "assets"), "tigerpet/assets"), (str(ROOT / "LICENSE"), ".")],
     hiddenimports=["tigerpet.platforms.windows", "tigerpet.platforms.macos", "tigerpet.platforms.linux"],
     excludes=EXCLUDES,
     noarchive=False,
@@ -87,6 +87,7 @@ elif sys.platform == "darwin":
             "NSHighResolutionCapable": True,
             "CFBundleShortVersionString": VERSION,
             "LSMinimumSystemVersion": "11.0",
+            "NSHumanReadableCopyright": "Copyright (c) 2026 Ben. MIT licence.",
         },
     )
 else:

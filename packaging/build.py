@@ -47,6 +47,7 @@ def build() -> Path:
         with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as z:
             z.write(DIST / "TigerPet.exe", "TigerPet.exe")
             z.write(ROOT / "README.md", "README.md")
+            z.write(ROOT / "LICENSE", "LICENSE.txt")
     elif sys.platform == "darwin":
         target = DIST / f"TigerPet-{VERSION}-macos-{arch()}.zip"
         # ditto keeps the bundle's symlinks and metadata intact
@@ -56,6 +57,7 @@ def build() -> Path:
         with tarfile.open(target, "w:gz") as t:
             t.add(DIST / "TigerPet", arcname="TigerPet")
             t.add(ROOT / "README.md", arcname="TigerPet/README.md")
+            t.add(ROOT / "LICENSE", arcname="TigerPet/LICENSE")
     print("built", target, f"({target.stat().st_size / 2**20:.1f} MB)")
     return target
 

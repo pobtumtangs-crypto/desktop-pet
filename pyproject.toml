@@ -8,6 +8,9 @@ version = "1.0.0"
 description = "A small, offline pixel-art white tiger that lives on your desktop."
 readme = "README.md"
 requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Ben" }]
 dependencies = ["PySide6-Essentials>=6.8,<6.13"]  # exact pins: requirements.txt
 
 [project.optional-dependencies]

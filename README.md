@@ -233,6 +233,6 @@ format.
 
 ## Licence
 
-No licence has been chosen yet, so all rights are reserved by the project
-owner for now. Add a `LICENSE` file before publishing or accepting
-contributions. Asset provenance is documented in [ASSETS.md](ASSETS.md).
+MIT, copyright (c) 2026 Ben; see [LICENSE](LICENSE). That covers the code
+and all the art, including the reference design. Where the art came from is
+documented in [ASSETS.md](ASSETS.md).

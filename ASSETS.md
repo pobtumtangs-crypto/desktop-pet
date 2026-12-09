@@ -28,7 +28,7 @@ checks that the committed PNGs match it.
 
 ## How the art was made
 
-The project owner supplied a design pack (`tigerpet_new_design_pack.zip`),
+Ben, the project owner, supplied a design pack (`tigerpet_new_design_pack.zip`),
 kept unchanged in [`assets_source/tigerpet_reference_pack/`](assets_source/tigerpet_reference_pack/):
 
 - `approved_reference.jpg`: the official visual reference. Chunky white tiger,
@@ -60,9 +60,7 @@ distinct frames where it should.
 
 ## Rights
 
-The design pack does not say who made `approved_reference.jpg` or under what
-licence. The frames in this repository are new pixel art drawn to match that
-reference's character design, so the rights to the design belong to whoever
-owns the reference. **Confirm the reference's origin and rights before
-distributing TigerPet publicly**, and choose a licence for the project (none is
-set yet; see the README).
+Ben owns the TigerPet character design, including `approved_reference.jpg`
+and the original design pack, and all the art in this repository. Like the code,
+it is released under the MIT licence in [LICENSE](LICENSE), copyright (c) 2026
+Ben.
