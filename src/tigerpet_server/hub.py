@@ -808,16 +808,21 @@ class Hub:
             return
         if room.activity is not None:
             raise ProtocolError("busy")
-        kind = msg["kind"]
+        kind = msg.get("kind")
+        if kind is None:
+            raise ProtocolError("missing_field", "kind")
         members = [m.uid for m in room.members.values() if m.connected]
         if len(members) < MIN_PLAYERS.get(kind, 1):
             raise ProtocolError("not_enough_players", f"{kind} needs {MIN_PLAYERS.get(kind, 1)}")
         params = {k: msg[k] for k in ("minutes", "teams") if k in msg}
         try:
-            room.activity = sim.create(kind, members, room.rng, **params)
+            starts = {uid: room.members[uid].x for uid in members}
+            room.activity = sim.create(kind, members, room.rng, starts=starts, **params)
         except KeyError:
             raise ProtocolError("unsupported") from None
         room.activity_kind = kind
+        if room.social is not None:
+            room.social.reset()
         for uid in members:
             room.members[uid].locked = True
         payload = dumps({"t": "activity", "op": "start", "kind": kind, "players": members,
@@ -889,7 +894,7 @@ class Hub:
             if act.finished:
                 self._end_activity(room)
         elif room.social is not None:
-            overrides, events = room.social.step(dt, self._social_view(room))
+            overrides, events = room.social.step(dt, self._social_view(room), self.level_between)
             for m in room.members.values():
                 m.locked = m.uid in overrides
             for uid, pose in overrides.items():

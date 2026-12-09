@@ -17,9 +17,11 @@ class Activity:
     min_players = 1
     duration = 60.0
 
-    def __init__(self, members: list[str], rng: random.Random, **params):
+    def __init__(self, members: list[str], rng: random.Random, starts: dict[str, float] | None = None,
+                 **params):
         self.members = list(members)
         self.rng = rng
+        self.starts = dict(starts or {})   # where each pet is standing when the activity begins
         self.params = params
         self.t = 0.0
         self.finished = False

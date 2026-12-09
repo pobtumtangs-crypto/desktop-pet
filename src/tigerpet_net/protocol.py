@@ -180,7 +180,7 @@ CLIENT_SCHEMAS: dict[str, dict[str, tuple[Check, bool]]] = {
     "say": {"to": (uid, True), "text": (text(MAX_TEXT, 1), True)},
     "gift": {"to": (uid, True), "item": (one_of(*GIFT_ITEMS), True)},
     "activity": {"op": (one_of("start", "cancel"), True),
-                 "kind": (one_of(*ACTIVITY_KINDS, *GAME_KINDS), True),
+                 "kind": (one_of(*ACTIVITY_KINDS, *GAME_KINDS), False),   # required for "start"
                  "minutes": (integer(1, 60), False),
                  "teams": (boolean, False)},
     "input": {"k": (one_of(*INPUT_KINDS), True), "x": (number(-50, 700), False),
