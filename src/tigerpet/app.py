@@ -606,6 +606,18 @@ class TigerPetApp:
 # ---------------------------------------------------------------------------
 
 
+def _online_support() -> dict:
+    """Whether this install can use online play (the libraries and modules it needs are present)."""
+    out = {}
+    for name in ("websockets.asyncio.client", "certifi", "tigerpet.mp", "tigerpet.ui.mp_window"):
+        try:
+            __import__(name)
+            out[name] = True
+        except Exception as exc:                          # missing in a trimmed build: offline still works
+            out[name] = f"{type(exc).__name__}: {exc}"
+    return out
+
+
 def _install_signal_handlers(qapp, app: TigerPetApp) -> None:
     """Quit cleanly on Ctrl+C / SIGTERM without a polling timer (POSIX)."""
     if not hasattr(signal, "set_wakeup_fd") or sys.platform.startswith("win"):
@@ -687,6 +699,7 @@ def main(argv=None) -> int:
         from PySide6.QtWidgets import QSystemTrayIcon
         info["tray_available"] = QSystemTrayIcon.isSystemTrayAvailable()
         info["config"] = str(SettingsStore().path)
+        info["online_play"] = _online_support()
         _emit(json.dumps(info, indent=2), args.report)
         return 0
 

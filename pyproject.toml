@@ -5,19 +5,21 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "tigerpet"
 version = "1.0.0"
-description = "A small, offline pixel-art white tiger that lives on your desktop."
+description = "A small pixel-art desktop pet that works offline, with optional online play with friends."
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "Ben" }]
-dependencies = ["PySide6-Essentials>=6.8,<6.13"]  # exact pins: requirements.txt
+dependencies = ["PySide6-Essentials>=6.8,<6.13", "websockets>=13", "certifi"]  # exact pins: requirements.txt
 
 [project.optional-dependencies]
-dev = ["pytest", "pillow", "psutil", "pyinstaller"]
+server = ["fastapi>=0.115", "uvicorn>=0.30", "websockets>=13"]  # pins: requirements-server.txt
+dev = ["pytest", "pillow", "psutil", "pyinstaller", "fastapi>=0.115", "uvicorn>=0.30"]
 
 [project.scripts]
 tigerpet = "tigerpet.app:main"
+tigerpet-server = "tigerpet_server.app:main"   # needs: pip install "tigerpet[server]"
 
 [project.gui-scripts]
 tigerpet-gui = "tigerpet.app:main"
@@ -26,7 +28,7 @@ tigerpet-gui = "tigerpet.app:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-tigerpet = ["assets/skins/*/*.json", "assets/skins/*/*/*.png"]
+tigerpet = ["assets/skins/*/*.json", "assets/skins/*/*/*.png", "assets/world/*.png"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

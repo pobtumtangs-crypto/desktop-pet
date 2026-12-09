@@ -88,14 +88,80 @@ def smoke() -> None:
         status = json.loads(report.read_text(encoding="utf-8"))
         assert status["smoke_test"] == "ok" and status["visible"], status
         print("smoke test OK:", status)
+        diag = Path(cfg) / "diagnostics.json"
+        subprocess.run([str(executable()), "--diagnostics", "--report", str(diag)], check=True,
+                       capture_output=True, text=True, timeout=120, env=env)
+        online = json.loads(diag.read_text(encoding="utf-8"))["online_play"]
+        assert all(v is True for v in online.values()), f"online play is not packaged correctly: {online}"
+        print("online-play modules packaged:", sorted(online))
+
+
+def online_smoke() -> None:
+    """Run the packaged app against a real local server and check it signs in.
+
+    The server runs from this Python environment (it needs the server requirements); the app is
+    the frozen build. This proves the package can open a WebSocket, authenticate and receive the
+    welcome message - not just that its modules import.
+    """
+    import socket
+    import time
+    import urllib.request
+
+    sock = socket.socket()
+    sock.bind(("127.0.0.1", 0))
+    port = sock.getsockname()[1]
+    sock.close()
+    with tempfile.TemporaryDirectory() as tmp:
+        env = {**os.environ, "TIGERPET_DB": str(Path(tmp) / "server.db"), "TIGERPET_HOST": "127.0.0.1",
+               "TIGERPET_PORT": str(port), "PYTHONPATH": str(ROOT / "src")}
+        server = subprocess.Popen([sys.executable, "-m", "tigerpet_server"], env=env,
+                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        try:
+            base = f"http://127.0.0.1:{port}"
+            for _ in range(100):
+                try:
+                    urllib.request.urlopen(base + "/healthz", timeout=1).read()
+                    break
+                except OSError:
+                    time.sleep(0.1)
+            else:
+                raise SystemExit("the local test server did not start")
+            body = json.dumps({"name": "Smoke", "pet": "Smoke", "skin": "white_tiger"}).encode()
+            req = urllib.request.Request(base + "/v1/register", data=body, method="POST",
+                                         headers={"Content-Type": "application/json"})
+            acct = json.loads(urllib.request.urlopen(req, timeout=5).read())
+            cfg = Path(tmp) / "cfg"
+            cfg.mkdir()
+            (cfg / "settings.json").write_text(json.dumps({"mp_enabled": True, "mp_server": base,
+                                                            "movement": False}))
+            (cfg / "multiplayer_account.json").write_text(json.dumps(
+                {"server": base, "user": acct["user"], "secret": acct["secret"], "friend_code": "", "name": "Smoke"}))
+            report = Path(tmp) / "online.json"
+            out = subprocess.run([str(executable()), "--smoke-test", "6", "--no-single-instance",
+                                  "--report", str(report)], capture_output=True, text=True, timeout=120,
+                                 env={**os.environ, "TIGERPET_CONFIG_DIR": str(cfg)})
+            print(out.stdout, out.stderr)
+            status = json.loads(report.read_text(encoding="utf-8"))
+            assert status["online"]["status"] == "online", status
+            print("online smoke test OK:", status["online"])
+        finally:
+            server.terminate()
+            try:
+                server.wait(10)
+            except subprocess.TimeoutExpired:
+                server.kill()
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--smoke", action="store_true")
+    ap.add_argument("--online-smoke", action="store_true",
+                    help="also sign the packaged app in to a real local server (needs requirements-server.txt)")
     args = ap.parse_args()
     if shutil.which("upx"):
         print("note: UPX is not used (it upsets antivirus scanners)")
     build()
     if args.smoke:
         smoke()
+    if args.online_smoke:
+        online_smoke()

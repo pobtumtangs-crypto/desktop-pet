@@ -6,6 +6,8 @@
 import sys
 from pathlib import Path
 
+from PyInstaller.utils.hooks import collect_data_files, collect_submodules
+
 ROOT = Path(SPECPATH).parent
 SRC = ROOT / "src"
 ICONS = ROOT / "packaging" / "icons"
@@ -17,13 +19,18 @@ EXCLUDES = [
     "PySide6.QtWebEngineWidgets", "PySide6.QtMultimedia", "PySide6.Qt3DCore", "PySide6.QtPdf",
     "PySide6.QtCharts", "PySide6.QtDataVisualization", "PySide6.QtSql", "PySide6.QtOpenGL",
     "PySide6.QtSvg", "PySide6.QtDBus", "PySide6.QtTest", "PIL", "numpy",
+    "fastapi", "uvicorn", "starlette", "pydantic", "tigerpet_server",
 ]
 
 a = Analysis(
     [str(ROOT / "packaging" / "launcher.py")],
     pathex=[str(SRC)],
-    datas=[(str(SRC / "tigerpet" / "assets"), "tigerpet/assets"), (str(ROOT / "LICENSE"), ".")],
-    hiddenimports=["tigerpet.platforms.windows", "tigerpet.platforms.macos", "tigerpet.platforms.linux"],
+    datas=[(str(SRC / "tigerpet" / "assets"), "tigerpet/assets"), (str(ROOT / "LICENSE"), ".")]
+    + collect_data_files("certifi"),
+    # websockets loads its submodules lazily, so list them; the server stack is never bundled
+    hiddenimports=["tigerpet.platforms.windows", "tigerpet.platforms.macos", "tigerpet.platforms.linux",
+                   "tigerpet.mp", "tigerpet.ui.mp_window", "tigerpet.ui.game_panel"]
+    + collect_submodules("websockets.asyncio") + collect_submodules("websockets.extensions"),
     excludes=EXCLUDES,
     noarchive=False,
 )

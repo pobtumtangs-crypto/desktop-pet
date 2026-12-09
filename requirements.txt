@@ -1,3 +1,6 @@
-# Runtime dependencies (pinned). Only the Qt "Essentials" modules are needed.
+# Runtime dependencies of the desktop app (pinned). Only the Qt "Essentials" modules are needed;
+# websockets and certifi are used only after you opt in to online play.
 PySide6-Essentials==6.12.1
 shiboken6==6.12.1
+websockets==17.4
+certifi==2026.11.20

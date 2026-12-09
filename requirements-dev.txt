@@ -1,5 +1,6 @@
 # Tests, asset tools, performance measurement and packaging (pinned).
 -r requirements.txt
+-r requirements-server.txt
 pytest==9.2.0
 pillow==13.0.0; python_version >= "3.11"
 pillow==12.3.0; python_version < "3.11"   # last release with Python 3.10 wheels
