@@ -296,21 +296,54 @@ def test_menu_has_required_entries(make_app):
     app = make_app()
     menu = app.build_menu()  # keep a reference: actions die with their menu
     texts = [a.text().replace("…", "") for a in menu.actions()]
-    for item in ("Pet", "Play", "Rename", "Size", "Activity", "Settings", "Hide", "Quit"):
+    for item in ("Pet", "Play", "Rename", "Animal", "Size", "Activity", "Settings", "Hide", "Quit"):
         assert item in texts, item
+
+
+def test_switch_animal_live_and_after_restart(make_app):
+    app = make_app()
+    menu = app.build_menu()
+    animal = next(a.menu() for a in menu.actions() if a.text() == "Animal")
+    choices = {a.text(): a for a in animal.actions()}
+    assert set(choices) == {"White Tiger", "Bunny", "Red Fox", "Grey Wolf", "Capybara"}
+    assert choices["White Tiger"].isChecked()
+    tiger_frame = app.window.grab().toImage()
+    tiger_icon = app.icon.pixmap(32, 32).toImage()
+
+    choices["Capybara"].trigger()
+    pump(300)
+    assert app.skin.id == "capybara" and app.settings.skin == "capybara"
+    assert app.pet.skin is app.skin
+    assert app.status()["skin"] == "capybara"
+    assert app.window.grab().toImage() != tiger_frame
+    assert app.icon.pixmap(32, 32).toImage() != tiger_icon
+    assert app.tray is None or app.tray.icon().cacheKey() == app.icon.cacheKey()
+
+    app.shutdown()
+    app2 = make_app()
+    assert app2.skin.id == "capybara"
+
+
+def test_unknown_animal_in_settings_falls_back_to_tiger(make_app):
+    app = make_app(skin="dragon")
+    assert app.skin.id == "white_tiger"
 
 
 def test_settings_dialog_roundtrip(make_app):
     from tigerpet.ui.settings_dialog import SettingsDialog
     app = make_app()
-    dlg = SettingsDialog(app.settings, app.adapter, app.can_move)
+    from tigerpet.skin import available_skins
+    dlg = SettingsDialog(app.settings, app.adapter, app.can_move, skins=available_skins())
+    assert dlg.skin.currentData() == "white_tiger" and dlg.skin.count() == 5
+    dlg.skin.setCurrentIndex(dlg.skin.findData("red_fox"))
     dlg.name.setText("  Snowball ")
     dlg.size.setCurrentIndex(3)
     dlg.activity.setCurrentIndex(2)
     new = dlg.result_settings()
-    assert (new.name, new.size, new.activity) == ("Snowball", 128, "energetic")
+    assert (new.name, new.size, new.activity, new.skin) == ("Snowball", 128, "energetic", "red_fox")
     app.apply_settings(new)
     pump(100)
+    assert app.skin.id == "red_fox"
     assert app.window.width() == 128 and app.scale == 4
     assert app.window.toolTip() == "Snowball"
 

@@ -99,3 +99,10 @@ def test_instance_lock_is_per_settings_file(tmp_path, monkeypatch):
     a1, a2 = server_name(), server_name()
     monkeypatch.setenv("TIGERPET_CONFIG_DIR", str(tmp_path / "b"))
     assert a1 == a2 and server_name() != a1 and len(a1) < 40
+
+
+def test_skin_setting_is_validated():
+    assert Settings().skin == "white_tiger"
+    assert settings_from_dict({"skin": "capybara"}).skin == "capybara"
+    for bad in ("../../etc", "Bunny", "", 7, None, "a" * 41, "red fox"):
+        assert settings_from_dict({"skin": bad}).skin == "white_tiger", bad

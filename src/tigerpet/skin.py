@@ -14,6 +14,7 @@ Two manifest shapes are accepted, so new skins can be dropped in later:
 from __future__ import annotations
 
 import json
+import re
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -168,5 +169,45 @@ def assets_root() -> Path:
     return Path(__file__).resolve().parent / "assets"
 
 
+DEFAULT_SKIN = "white_tiger"
+SKIN_ID = re.compile(r"[a-z0-9_]{1,40}")
+
+
+def skins_root() -> Path:
+    return assets_root() / "skins"
+
+
 def default_skin_dir() -> Path:
-    return assets_root() / "skins" / "white_tiger"
+    return skins_root() / DEFAULT_SKIN
+
+
+def available_skins(root: Path | None = None) -> list[tuple[str, str]]:
+    """(id, display name) of every bundled skin: the default first, then by name.
+
+    Only the manifest's name is read here; a skin is fully validated when it
+    is loaded.
+    """
+    root = root or skins_root()
+    found = []
+    try:
+        folders = sorted(p for p in root.iterdir() if p.is_dir())
+    except OSError:
+        return [(DEFAULT_SKIN, "White Tiger")]
+    for folder in folders:
+        if not SKIN_ID.fullmatch(folder.name):
+            continue
+        try:
+            name = json.loads((folder / "skin.json").read_text(encoding="utf-8")).get("name")
+        except (OSError, ValueError, AttributeError):
+            continue
+        found.append((folder.name, name if isinstance(name, str) and name else folder.name))
+    found.sort(key=lambda s: (s[0] != DEFAULT_SKIN, s[1].lower()))
+    return found
+
+
+def skin_dir_for(skin_id: str | None, root: Path | None = None) -> Path:
+    """Folder of a bundled skin; the default skin for unknown or unsafe ids."""
+    root = root or skins_root()
+    if isinstance(skin_id, str) and SKIN_ID.fullmatch(skin_id) and (root / skin_id / "skin.json").is_file():
+        return root / skin_id
+    return root / DEFAULT_SKIN

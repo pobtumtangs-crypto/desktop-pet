@@ -13,7 +13,8 @@ from tigerpet.platforms.base import PlatformAdapter
 
 
 class SettingsDialog(QDialog):
-    def __init__(self, settings: Settings, adapter: PlatformAdapter, can_move: bool, parent=None):
+    def __init__(self, settings: Settings, adapter: PlatformAdapter, can_move: bool, parent=None,
+                 skins: list[tuple[str, str]] | None = None):
         super().__init__(parent)
         self.setWindowTitle("TigerPet Settings")
         self.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint, True)
@@ -23,6 +24,12 @@ class SettingsDialog(QDialog):
         self.name = QLineEdit(settings.name)
         self.name.setMaxLength(NAME_MAX)
         form.addRow("Name", self.name)
+
+        self.skin = QComboBox()
+        for skin_id, skin_name in skins or [(settings.skin, settings.skin)]:
+            self.skin.addItem(skin_name, skin_id)
+        self.skin.setCurrentIndex(max(0, self.skin.findData(settings.skin)))
+        form.addRow("Animal", self.skin)
 
         self.size = QComboBox()
         for s in SIZES:
@@ -80,6 +87,7 @@ class SettingsDialog(QDialog):
         return replace(
             self.original,
             name=clean_name(self.name.text()) or self.original.name,
+            skin=self.skin.currentData() or self.original.skin,
             size=self.size.currentData(),
             activity=self.activity.currentData(),
             movement=self.movement.isChecked(),

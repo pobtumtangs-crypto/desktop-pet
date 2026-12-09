@@ -6,21 +6,22 @@ Everything TigerPet shows on screen is listed here, with where it came from.
 
 | Asset | Location | Origin |
 | --- | --- | --- |
-| 83 tiger frames (25 animations), 32 x 32 RGBA PNG | `src/tigerpet/assets/skins/white_tiger/<animation>/` | Drawn for this project as pixel data in [`tools/build_sprites.py`](tools/build_sprites.py) |
-| 11 effect sprites (hearts, Zs, `!`, `?`, `...`, anger mark, sparkle, note, dust) | `.../white_tiger/effects/` | Same generator |
-| 4 yarn-ball frames | `.../white_tiger/props/` | Same generator |
-| `skin.json` manifest (schema 2) | `.../white_tiger/skin.json` | Same generator |
-| App icons (`.png`, `.ico`, `.icns`) | `packaging/icons/` | Cropped from the first idle frame by [`tools/make_icons.py`](tools/make_icons.py) |
-| Tray icon | made at runtime | Cropped from the first idle frame (`SpriteBank.tray_icon_image`) |
-| `docs/preview.png`, `docs/sprite_sheet.png` | `docs/` | Rendered from the shipped frames by `tools/make_preview.py` and `tools/build_sprites.py` |
+| Five skins: `white_tiger`, `bunny`, `red_fox`, `grey_wolf`, `capybara`; each 83 frames (25 animations), 32 x 32 RGBA PNG | `src/tigerpet/assets/skins/<animal>/<animation>/` | Drawn for this project as pixel data in [`tools/build_sprites.py`](tools/build_sprites.py) |
+| 11 effect sprites per skin (hearts, Zs, `!`, `?`, `...`, anger mark, sparkle, note, dust) | `.../<animal>/effects/` | Same generator |
+| 4 yarn-ball frames per skin | `.../<animal>/props/` | Same generator |
+| `skin.json` manifest (schema 2) per skin | `.../<animal>/skin.json` | Same generator |
+| App icons (`.png`, `.ico`, `.icns`) | `packaging/icons/` | Cropped from the white tiger's first idle frame by [`tools/make_icons.py`](tools/make_icons.py) |
+| Tray icon | made at runtime | Cropped from the chosen animal's first idle frame (`SpriteBank.tray_icon_image`) |
+| `docs/preview.png`, `docs/sprites/<animal>.png` | `docs/` | Rendered from the shipped frames by `tools/make_preview.py` and `tools/build_sprites.py` |
 
 No fonts, sounds, photos or third-party art are bundled. All UI text uses the
 system's own font through Qt.
 
-To regenerate every frame, the manifest and the contact sheet:
+To regenerate every frame, the manifests and the contact sheets:
 
 ```bash
-python tools/build_sprites.py
+python tools/build_sprites.py             # all animals
+python tools/build_sprites.py capybara    # just one
 ```
 
 The output is deterministic; `tests/test_skin.py::test_generator_is_reproducible`
@@ -54,13 +55,37 @@ PNG, the character was redrawn as data:
    and alpha is either 0 or 255.
 4. Effects and the ball are separate sprites, never part of a tiger frame.
 
-The automated checks in `tests/test_skin.py` cover palette size, binary alpha,
-the shared foot line, absence of stray pixels, and that each animation has
-distinct frames where it should.
+### The other animals
+
+At Ben's request, the bunny, red fox, grey wolf and capybara were drawn for
+this project in the style of `approved_reference.jpg`: the same chunky square
+head, tiny black eyes, pink cheeks, dark outline, short legs and 32 px scale.
+They are not based on any other artwork. The generator describes each one as a
+`Species`: its own head (17 x 13 px), ears (with extra ear art above the head
+for the bunny's long ears), tail, markings and colours. The bodies, legs and
+poses are shared, so every animal has all 25 animations on the same foot line.
+Per-animal touches:
+
+- **Bunny**: tall pink-lined ears that lie back while it sleeps and droop
+  when it is annoyed or dangling, a cotton tail, and a hopping walk.
+- **Red Fox**: cream muzzle, chest and tail tip, dark "socks" on its legs,
+  and a big brush tail.
+- **Grey Wolf**: tall pointed ears, a pale forehead blaze and brows, cheek
+  ruff, a darker saddle on its back, and a brush tail.
+- **Capybara**: tiny ears, a broad nose pad, sleepy half-lidded eyes, a stub
+  tail, and a yuzu balanced on its head.
+
+Each skin uses one small palette (10 to 14 opaque colours; the capybara's yuzu
+adds the extra shades).
+
+The automated checks in `tests/test_skin.py` run against every animal and
+cover palette size, binary alpha, the shared foot line, absence of stray
+pixels, and that each animation has distinct frames where it should.
 
 ## Rights
 
 Ben owns the TigerPet character design, including `approved_reference.jpg`
-and the original design pack, and all the art in this repository. Like the code,
+and the original design pack, and all the art in this repository, including
+the bunny, red fox, grey wolf and capybara skins. Like the code,
 it is released under the MIT licence in [LICENSE](LICENSE), copyright (c) 2026
 Ben.

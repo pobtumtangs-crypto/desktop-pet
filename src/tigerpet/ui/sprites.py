@@ -76,8 +76,12 @@ class SpriteBank:
         return canvas
 
     def tray_icon_image(self, px: int = 64) -> QImage:
-        """The tiger's face, cropped from the first idle frame."""
-        face = self.frames["idle"][0].copy(6, 7, 19, 15)
+        """The animal's face (with ears), cropped from the first idle frame."""
+        idle = self.frames["idle"][0]
+        top = next((y for y in range(idle.height())
+                    if any(idle.pixelColor(x, y).alpha() for x in range(idle.width()))), 8)
+        top = max(0, min(top - 1, 7))  # one row of air above the ears
+        face = idle.copy(6, top, 19, 22 - top)
         side = max(face.width(), face.height())
         square = QImage(side, side, QImage.Format.Format_ARGB32_Premultiplied)
         square.fill(Qt.GlobalColor.transparent)

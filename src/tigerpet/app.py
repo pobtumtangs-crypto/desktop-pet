@@ -24,9 +24,10 @@ from pathlib import Path
 
 from tigerpet import APP_NAME, __version__
 from tigerpet.config import ACTIVITY_LEVELS, SIZES, Settings, SettingsStore, clean_name
-from tigerpet.pet import CANVAS_TOP, PetController
+from tigerpet.pet import CALM_STATES, CANVAS_TOP, PetController
 from tigerpet.physics import Rect, World
-from tigerpet.skin import SkinError, default_skin_dir, load_manifest
+from tigerpet.skin import (DEFAULT_SKIN, SkinError, available_skins, load_manifest,
+                           skin_dir_for)
 
 NO_TRAY_HIDE_MS = 10 * 60 * 1000
 FULLSCREEN_CHECK_MS = 2000
@@ -50,7 +51,7 @@ class TigerPetApp:
         if store.last_error:
             print(f"TigerPet: settings were unreadable and have been reset ({store.last_error})",
                   file=sys.stderr)
-        self.skin = load_manifest(skin_dir or default_skin_dir())
+        self.skin = self._load_skin(skin_dir)
         self.bank = SpriteBank(self.skin)
         self.can_move = adapter.can_position_windows()
         self.pet = PetController(self.skin, self.settings, self._build_world(), rng=rng,
@@ -95,6 +96,42 @@ class TigerPetApp:
             self._make_tray()
         self._watch_screens()
         self._sync_autostart()
+
+    # ----------------------------------------------------------------- skins
+    def _load_skin(self, skin_dir=None):
+        """The chosen animal; falls back to the white tiger if it cannot load."""
+        if skin_dir is not None:  # tests and future custom skins
+            return load_manifest(skin_dir)
+        try:
+            return load_manifest(skin_dir_for(self.settings.skin))
+        except SkinError as exc:
+            if self.settings.skin == DEFAULT_SKIN:
+                raise
+            print(f"TigerPet: the {self.settings.skin!r} skin could not be loaded ({exc}); "
+                  "using the white tiger", file=sys.stderr)
+            self.settings = replace(self.settings, skin=DEFAULT_SKIN)
+            return load_manifest(skin_dir_for(DEFAULT_SKIN))
+
+    def set_skin(self, skin_id: str) -> bool:
+        """Switch animal while running. Returns False if the skin cannot load."""
+        from PySide6.QtGui import QIcon, QPixmap
+
+        from tigerpet.ui.sprites import SpriteBank
+        try:
+            skin = load_manifest(skin_dir_for(skin_id))
+            bank = SpriteBank(skin)
+        except (SkinError, ValueError) as exc:
+            print(f"TigerPet: cannot switch to {skin_id!r}: {exc}", file=sys.stderr)
+            return False
+        self.skin, self.bank = skin, bank
+        self.pet.set_skin(skin)
+        self.icon = QIcon(QPixmap.fromImage(bank.tray_icon_image(64)))
+        self.qapp.setWindowIcon(self.icon)
+        if self.tray:
+            self.tray.setIcon(self.icon)
+        self._last_key = None
+        self._ball_key = None
+        return True
 
     # ------------------------------------------------------------------ time
     @staticmethod
@@ -298,6 +335,14 @@ class TigerPetApp:
             play.setEnabled(False)
             play.setText("Play (not available in stationary mode)")
         menu.addAction("Rename…", self.rename)
+        animal_menu = menu.addMenu("Animal")
+        group0 = QActionGroup(animal_menu)
+        for skin_id, skin_name in available_skins():
+            act = QAction(skin_name, animal_menu, checkable=True)
+            act.setChecked(skin_id == self.settings.skin)
+            act.triggered.connect(lambda _=False, i=skin_id: self.apply_settings(replace(self.settings, skin=i)))
+            group0.addAction(act)
+            animal_menu.addAction(act)
         size_menu = menu.addMenu("Size")
         group = QActionGroup(size_menu)
         for s in SIZES:
@@ -318,7 +363,7 @@ class TigerPetApp:
         menu.addSeparator()
         menu.addAction("Hide" if self.tray else "Hide for 10 minutes", self.hide_pet)
         menu.addAction("Quit", self.quit)
-        menu._keep = (group, group2)  # keep the action groups alive with the menu
+        menu._keep = (group0, group, group2)  # keep the action groups alive with the menu
         return menu
 
     def _make_tray(self) -> None:
@@ -352,7 +397,7 @@ class TigerPetApp:
 
     def rename(self) -> None:
         from PySide6.QtWidgets import QInputDialog, QLineEdit
-        text, ok = QInputDialog.getText(None, "Rename your tiger", "New name:",
+        text, ok = QInputDialog.getText(None, f"Rename your {self.skin.name.lower()}", "New name:",
                                         QLineEdit.EchoMode.Normal, self.settings.name)
         name = clean_name(text) if ok else None
         if name:
@@ -360,7 +405,7 @@ class TigerPetApp:
 
     def open_settings(self) -> None:
         from tigerpet.ui.settings_dialog import SettingsDialog
-        dlg = SettingsDialog(self.settings, self.adapter, self.can_move)
+        dlg = SettingsDialog(self.settings, self.adapter, self.can_move, skins=available_skins())
         dlg.setWindowIcon(self.icon)
         if dlg.exec():
             self.apply_settings(dlg.result_settings())
@@ -373,8 +418,12 @@ class TigerPetApp:
             except Exception as exc:  # never crash the pet over a startup entry
                 print(f"TigerPet: could not change launch at startup: {exc}", file=sys.stderr)
                 new = replace(new, launch_at_startup=self.adapter.autostart_enabled())
+        if new.skin != old.skin and not self.set_skin(new.skin):
+            new = replace(new, skin=old.skin)
         self.settings = new
         self.pet.settings = new
+        if new.skin != old.skin and self.pet.state in CALM_STATES and self.pet.body.on_ground:
+            self.pet.enter("happy", self.now())  # say hello in the new fur
         if new.always_on_top != old.always_on_top:
             self.window.set_on_top(new.always_on_top)
             self.ball_window.set_on_top(new.always_on_top)
@@ -512,7 +561,7 @@ class TigerPetApp:
 
     def status(self) -> dict:
         return {
-            "state": self.pet.state, "animation": self.pet.animator.name,
+            "skin": self.skin.id, "state": self.pet.state, "animation": self.pet.animator.name,
             "x": round(self.pet.body.x, 1), "y": round(self.pet.body.y, 1),
             "visible": self.window.isVisible(), "tray": bool(self.tray),
             "scale": self.scale, "dpr": self.dpr, "ticks": self.ticks,

@@ -627,6 +627,19 @@ class PetController:
             self._face(dx)
             self.enter("look" if self.rng.random() < 0.6 else "alert", now)
 
+    def set_skin(self, skin: SkinManifest) -> None:
+        """Swap to another animal without interrupting what the pet is doing.
+
+        Every skin has the same animation names, so the current animation
+        simply continues with the new frames (clamped if it has fewer).
+        """
+        self.skin = skin
+        current = self.animator.anim
+        if current is not None:
+            new = skin.animations.get(current.name) or skin.animations["idle"]
+            self.animator.anim = new
+            self.animator.index = min(self.animator.index, len(new.durations_ms) - 1)
+
     def summon(self, now: float, x: float, screen_name: str | None = None) -> None:
         self.place(x, screen_name)
         self.sleep_reason = None

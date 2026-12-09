@@ -307,3 +307,16 @@ def test_mirroring_follows_facing(make_pet):
     assert pet.frame()[2] is False  # art faces left
     pet.facing = 1
     assert pet.frame()[2] is True
+
+
+def test_set_skin_keeps_the_current_animation(make_pet):
+    from tigerpet.skin import load_manifest, skin_dir_for
+    pet = make_pet()
+    pet.enter("sit", 0.0)
+    pet.animator.index = 1
+    bunny = load_manifest(skin_dir_for("bunny"))
+    pet.set_skin(bunny)
+    assert pet.skin is bunny
+    assert pet.animator.anim is bunny.animations["sit"]
+    assert pet.animator.index == 1
+    assert pet.state == "sit"  # switching fur does not interrupt what it was doing

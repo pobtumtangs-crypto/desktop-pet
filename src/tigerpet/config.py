@@ -23,6 +23,8 @@ import time
 from dataclasses import asdict, dataclass, fields
 from pathlib import Path
 
+from tigerpet.skin import DEFAULT_SKIN, SKIN_ID
+
 SIZES = (32, 64, 96, 128)
 ACTIVITY_LEVELS = ("lazy", "balanced", "energetic")
 NAME_MAX = 24
@@ -31,6 +33,7 @@ NAME_MAX = 24
 @dataclass
 class Settings:
     name: str = "Tora"
+    skin: str = DEFAULT_SKIN  # which animal: a folder name under assets/skins
     size: int = 64
     activity: str = "balanced"
     movement: bool = True
@@ -61,6 +64,8 @@ def _validate(key: str, value, default):
     if key == "name":
         name = clean_name(value)
         return name if name is not None else default
+    if key == "skin":
+        return value if isinstance(value, str) and SKIN_ID.fullmatch(value) else default
     if key == "size":
         return value if isinstance(value, int) and not isinstance(value, bool) and value in SIZES else default
     if key == "activity":

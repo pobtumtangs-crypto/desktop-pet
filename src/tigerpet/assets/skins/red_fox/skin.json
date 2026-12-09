@@ -1,0 +1,490 @@
+{
+  "schema": 2,
+  "id": "red_fox",
+  "name": "Red Fox",
+  "author": "Ben (drawn in the style of approved_reference.jpg)",
+  "frame_size": [
+    32,
+    32
+  ],
+  "anchor": [
+    16,
+    30
+  ],
+  "facing": "left",
+  "animations": {
+    "idle": {
+      "frames": [
+        "idle/00.png",
+        "idle/01.png",
+        "idle/02.png",
+        "idle/03.png"
+      ],
+      "durations_ms": [
+        420,
+        420,
+        420,
+        420
+      ],
+      "loop": true,
+      "emote_anchor": [
+        21,
+        7
+      ]
+    },
+    "blink": {
+      "frames": [
+        "blink/00.png",
+        "blink/01.png",
+        "blink/02.png"
+      ],
+      "durations_ms": [
+        60,
+        110,
+        60
+      ],
+      "loop": false,
+      "emote_anchor": [
+        21,
+        7
+      ]
+    },
+    "look": {
+      "frames": [
+        "look/00.png",
+        "look/01.png",
+        "look/02.png",
+        "look/03.png",
+        "look/04.png",
+        "look/05.png",
+        "look/06.png"
+      ],
+      "durations_ms": [
+        400,
+        500,
+        200,
+        400,
+        500,
+        500,
+        250
+      ],
+      "loop": false,
+      "emote_anchor": [
+        21,
+        7
+      ]
+    },
+    "walk": {
+      "frames": [
+        "walk/00.png",
+        "walk/01.png",
+        "walk/02.png",
+        "walk/03.png"
+      ],
+      "durations_ms": [
+        170,
+        170,
+        170,
+        170
+      ],
+      "loop": true,
+      "emote_anchor": [
+        17,
+        12
+      ]
+    },
+    "run": {
+      "frames": [
+        "run/00.png",
+        "run/01.png",
+        "run/02.png",
+        "run/03.png"
+      ],
+      "durations_ms": [
+        90,
+        90,
+        90,
+        90
+      ],
+      "loop": true,
+      "emote_anchor": [
+        17,
+        12
+      ]
+    },
+    "sit": {
+      "frames": [
+        "sit/00.png",
+        "sit/01.png"
+      ],
+      "durations_ms": [
+        900,
+        900
+      ],
+      "loop": true,
+      "emote_anchor": [
+        21,
+        7
+      ]
+    },
+    "lie": {
+      "frames": [
+        "lie/00.png",
+        "lie/01.png",
+        "lie/02.png",
+        "lie/03.png"
+      ],
+      "durations_ms": [
+        1200,
+        900,
+        400,
+        900
+      ],
+      "loop": true,
+      "emote_anchor": [
+        14,
+        13
+      ]
+    },
+    "sleep": {
+      "frames": [
+        "sleep/00.png",
+        "sleep/01.png",
+        "sleep/02.png",
+        "sleep/03.png"
+      ],
+      "durations_ms": [
+        700,
+        700,
+        700,
+        700
+      ],
+      "loop": true,
+      "emote_anchor": [
+        14,
+        15
+      ]
+    },
+    "wake": {
+      "frames": [
+        "wake/00.png",
+        "wake/01.png",
+        "wake/02.png"
+      ],
+      "durations_ms": [
+        450,
+        450,
+        400
+      ],
+      "loop": false,
+      "emote_anchor": [
+        21,
+        7
+      ]
+    },
+    "happy": {
+      "frames": [
+        "happy/00.png",
+        "happy/01.png",
+        "happy/02.png",
+        "happy/03.png"
+      ],
+      "durations_ms": [
+        160,
+        160,
+        160,
+        400
+      ],
+      "loop": false,
+      "emote_anchor": [
+        21,
+        7
+      ]
+    },
+    "pounce": {
+      "frames": [
+        "pounce/00.png",
+        "pounce/01.png",
+        "pounce/02.png",
+        "pounce/03.png",
+        "pounce/04.png"
+      ],
+      "durations_ms": [
+        260,
+        260,
+        160,
+        160,
+        300
+      ],
+      "loop": false,
+      "emote_anchor": [
+        17,
+        12
+      ]
+    },
+    "play": {
+      "frames": [
+        "play/00.png",
+        "play/01.png",
+        "play/02.png",
+        "play/03.png"
+      ],
+      "durations_ms": [
+        250,
+        200,
+        250,
+        250
+      ],
+      "loop": false,
+      "emote_anchor": [
+        21,
+        7
+      ],
+      "note": "Paw batting pose; the yarn ball is a separate prop window (props/ball_*.png)."
+    },
+    "eat": {
+      "frames": [
+        "eat/00.png",
+        "eat/01.png",
+        "eat/02.png"
+      ],
+      "durations_ms": [
+        300,
+        300,
+        300
+      ],
+      "loop": false,
+      "emote_anchor": [
+        14,
+        14
+      ],
+      "note": "Head-down nibble pose; the bowl from the starter art is now a separate prop (unused by default)."
+    },
+    "scratch": {
+      "frames": [
+        "scratch/00.png",
+        "scratch/01.png",
+        "scratch/02.png",
+        "scratch/03.png"
+      ],
+      "durations_ms": [
+        300,
+        300,
+        300,
+        300
+      ],
+      "loop": false,
+      "emote_anchor": [
+        21,
+        7
+      ],
+      "note": "Redrawn as paw grooming; the scratching post from the starter art was removed (props stay separate)."
+    },
+    "yawn": {
+      "frames": [
+        "yawn/00.png",
+        "yawn/01.png",
+        "yawn/02.png",
+        "yawn/03.png"
+      ],
+      "durations_ms": [
+        250,
+        700,
+        300,
+        300
+      ],
+      "loop": false,
+      "emote_anchor": [
+        21,
+        7
+      ]
+    },
+    "love": {
+      "frames": [
+        "love/00.png",
+        "love/01.png"
+      ],
+      "durations_ms": [
+        400,
+        400
+      ],
+      "loop": false,
+      "emote_anchor": [
+        21,
+        7
+      ]
+    },
+    "confused": {
+      "frames": [
+        "confused/00.png",
+        "confused/01.png"
+      ],
+      "durations_ms": [
+        500,
+        500
+      ],
+      "loop": false,
+      "emote_anchor": [
+        21,
+        7
+      ]
+    },
+    "alert": {
+      "frames": [
+        "alert/00.png",
+        "alert/01.png"
+      ],
+      "durations_ms": [
+        400,
+        400
+      ],
+      "loop": false,
+      "emote_anchor": [
+        21,
+        7
+      ]
+    },
+    "think": {
+      "frames": [
+        "think/00.png",
+        "think/01.png"
+      ],
+      "durations_ms": [
+        600,
+        600
+      ],
+      "loop": false,
+      "emote_anchor": [
+        21,
+        7
+      ]
+    },
+    "jump": {
+      "frames": [
+        "jump/00.png",
+        "jump/01.png",
+        "jump/02.png"
+      ],
+      "durations_ms": [
+        120,
+        150,
+        200
+      ],
+      "loop": false,
+      "emote_anchor": [
+        21,
+        7
+      ]
+    },
+    "fall": {
+      "frames": [
+        "fall/00.png",
+        "fall/01.png"
+      ],
+      "durations_ms": [
+        140,
+        140
+      ],
+      "loop": true,
+      "emote_anchor": [
+        21,
+        5
+      ]
+    },
+    "land": {
+      "frames": [
+        "land/00.png",
+        "land/01.png"
+      ],
+      "durations_ms": [
+        180,
+        250
+      ],
+      "loop": false,
+      "emote_anchor": [
+        21,
+        7
+      ]
+    },
+    "drag": {
+      "frames": [
+        "drag/00.png",
+        "drag/01.png"
+      ],
+      "durations_ms": [
+        300,
+        300
+      ],
+      "loop": true,
+      "emote_anchor": [
+        21,
+        2
+      ]
+    },
+    "annoyed": {
+      "frames": [
+        "annoyed/00.png",
+        "annoyed/01.png",
+        "annoyed/02.png"
+      ],
+      "durations_ms": [
+        300,
+        300,
+        400
+      ],
+      "loop": false,
+      "emote_anchor": [
+        21,
+        7
+      ]
+    },
+    "stretch": {
+      "frames": [
+        "stretch/00.png",
+        "stretch/01.png",
+        "stretch/02.png",
+        "stretch/03.png"
+      ],
+      "durations_ms": [
+        400,
+        700,
+        300,
+        500
+      ],
+      "loop": false,
+      "emote_anchor": [
+        17,
+        12
+      ]
+    }
+  },
+  "effects": {
+    "heart": "effects/heart.png",
+    "heart_small": "effects/heart_small.png",
+    "z_small": "effects/z_small.png",
+    "z_big": "effects/z_big.png",
+    "exclaim": "effects/exclaim.png",
+    "question": "effects/question.png",
+    "dots": "effects/dots.png",
+    "anger": "effects/anger.png",
+    "sparkle": "effects/sparkle.png",
+    "note": "effects/note.png",
+    "dust": "effects/dust.png"
+  },
+  "props": {
+    "ball": {
+      "frames": [
+        "props/ball_00.png",
+        "props/ball_01.png",
+        "props/ball_02.png",
+        "props/ball_03.png"
+      ],
+      "durations_ms": [
+        120,
+        120,
+        120,
+        120
+      ]
+    }
+  }
+}

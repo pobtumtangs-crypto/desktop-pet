@@ -4,9 +4,18 @@ import shutil
 import pytest
 from PIL import Image
 
-from tigerpet.skin import (REQUIRED_ANIMATIONS, REQUIRED_EFFECTS, SkinError, default_skin_dir,
-                           load_manifest)
+from tigerpet.skin import (DEFAULT_SKIN, REQUIRED_ANIMATIONS, REQUIRED_EFFECTS, SkinError,
+                           available_skins, default_skin_dir, load_manifest, skin_dir_for,
+                           skins_root)
 from conftest import ROOT
+
+ANIMALS = {"white_tiger", "bunny", "red_fox", "grey_wolf", "capybara"}
+
+
+@pytest.fixture(scope="module", params=sorted(ANIMALS))
+def skin(request):
+    """Every bundled animal must pass the same checks as the tiger."""
+    return load_manifest(skin_dir_for(request.param))
 
 GROUNDED = {"idle", "blink", "look", "walk", "sit", "lie", "sleep", "wake", "annoyed",
             "stretch", "yawn", "scratch", "love", "confused", "alert", "think", "land", "play"}
@@ -34,8 +43,9 @@ def test_frames_are_clean_32px_rgba(skin):
                 assert a in (0, 255), f"soft alpha in {path}"
                 if a:
                     palette.add((r, g, b))
-    # the redraw uses one strict palette (the starter frames had ~3,500 colours)
-    assert len(palette) <= 12, palette
+    # each animal uses one small strict palette (the starter frames had ~3,500 colours);
+    # the capybara's yuzu adds a leaf and two citrus shades
+    assert len(palette) <= 16, palette
 
 
 def test_feet_rest_on_the_anchor_line(skin):
@@ -65,6 +75,38 @@ def test_distinct_poses_for_previously_reused_states(skin):
     for name in ("drag", "fall", "land", "stretch", "annoyed"):
         first = Image.open(skin.animations[name].frames[0]).tobytes()
         assert first != idle, name
+
+
+def test_all_animals_are_bundled_and_listed():
+    listed = available_skins()
+    assert {i for i, _ in listed} == ANIMALS
+    assert listed[0] == (DEFAULT_SKIN, "White Tiger")  # the default comes first
+    names = dict(listed)
+    assert names["capybara"] == "Capybara" and names["red_fox"] == "Red Fox"
+    for skin_id in ANIMALS:
+        m = load_manifest(skin_dir_for(skin_id))
+        assert m.id == skin_id
+        assert set(m.animations) == set(load_manifest(default_skin_dir()).animations)
+
+
+def test_animals_look_different():
+    idles = {i: Image.open(load_manifest(skin_dir_for(i)).animations["idle"].frames[0]).tobytes()
+             for i in ANIMALS}
+    assert len(set(idles.values())) == len(ANIMALS)
+
+
+def test_skin_dir_for_refuses_unknown_or_unsafe_ids(tmp_path):
+    assert skin_dir_for("bunny") == skins_root() / "bunny"
+    for bad in ("../white_tiger", "nope", "", None, "Bunny", "a/b"):
+        assert skin_dir_for(bad) == default_skin_dir(), bad
+
+
+def test_available_skins_skips_broken_folders(tmp_path):
+    shutil.copytree(skin_dir_for("bunny"), tmp_path / "bunny")
+    (tmp_path / "broken").mkdir()
+    (tmp_path / "broken" / "skin.json").write_text("{not json")
+    (tmp_path / "Bad Name").mkdir()
+    assert [i for i, _ in available_skins(tmp_path)] == ["bunny"]
 
 
 def test_starter_pack_still_loads_with_schema_1():
@@ -132,11 +174,20 @@ def test_generator_is_reproducible(tmp_path, monkeypatch):
     spec = importlib.util.spec_from_file_location("build_sprites", ROOT / "tools" / "build_sprites.py")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
-    monkeypatch.setattr(mod, "OUT", tmp_path / "skin")
-    monkeypatch.setattr(mod, "SHEET", tmp_path / "sheet.png")
+    monkeypatch.setattr(mod, "SKINS", tmp_path / "skins")
+    monkeypatch.setattr(mod, "SHEETS", tmp_path / "sheets")
     assert mod.main() == 0
-    bundled = default_skin_dir()
-    for f in sorted((tmp_path / "skin").rglob("*.png")):
-        rel = f.relative_to(tmp_path / "skin")
+    built = sorted((tmp_path / "skins").rglob("*"))
+    assert {p.name for p in (tmp_path / "skins").iterdir()} == ANIMALS
+    bundled = skins_root()
+    for f in built:
+        if f.is_dir():
+            continue
+        rel = f.relative_to(tmp_path / "skins")
+        assert (bundled / rel).exists(), f"{rel} is not committed"
         assert f.read_bytes() == (bundled / rel).read_bytes() or \
             Image.open(f).tobytes() == Image.open(bundled / rel).tobytes(), rel
+    # and nothing stale is left in the bundled folders
+    for f in bundled.rglob("*"):
+        if f.is_file():
+            assert (tmp_path / "skins" / f.relative_to(bundled)).exists(), f"stale {f}"
