@@ -1,138 +1,173 @@
-# Easy online play: host a game on this computer
+# Pet playdates: easy, uncluttered online play
+
+Supersedes the first draft of this file (which framed it as hosting a *game*).
 
 ## Why
 
-Online play works, but a normal person cannot use it: the Online window opens on a blank
-"Server" box, talks about http and registration keys, and there is no server for them to point
-at anyway. Ben wants it to feel like any other game: open it, press a button, play with a friend.
+Ben wants online play to be a **pet playdate**, not a game: friends join the same room and their
+pets share the desktop and live together on their own (walk, run together, cuddle, play with each
+other). A user *can* right-click to ask their pet to do something with a friend's pet; otherwise the
+pets do their own thing. Today it is too hard for a normal person (a blank "Server" box, talk of
+http and keys, no server to point at) and too cluttered (five tabs, most of them about minigames).
 
-## What Ben chose
+## Decisions from Ben
 
-Option 2 of three offered: **a "Host a game" button inside the app.** One click turns that
-computer into the server; friends on the same network join with an invite link or by picking the
-game from a list. No shared internet server, no monthly cost, no setup.
-
-Approaches that were considered:
-
-| Approach | Trade-off | Outcome |
-| --- | --- | --- |
-| 1. One shared server run by Ben, address built in | easiest for players over the internet; costs ~$5/month, Ben looks after strangers' accounts | not chosen |
-| **2. Host a game on this computer** | free and zero setup; only reaches the same Wi-Fi/LAN (or a VPN such as Tailscale) | **chosen** |
-| 3. Both | most work; needs approach 1's server anyway | not chosen |
+- **Hosting on this computer** (option 2 of 3): one click turns the computer into the server;
+  friends on the same Wi-Fi join with a code. No shared internet server.
+  Rejected: a shared server run by Ben (cost, looking after strangers' accounts); both.
+- **Remove the minigames completely** (tag, race, football, hide-and-seek, tug of war, treasure hunt).
+- **Keep everything else** (friends and friendship levels, chat, emotes, gifts, shared activities,
+  desktop visits, privacy controls) **but without clutter**.
 
 ## Goals
 
-- A first-time player gets from "Online…" to playing with a friend in the same house/school
-  network in under a minute, without reading anything or typing an address.
-- The Online window reads as a game menu, not a settings form.
-- Everything that exists today (friends, rooms, games, activities, visits, privacy controls)
-  stays reachable.
+- From "Online…" to two pets together on screen in under a minute, typing only a 6-letter code.
+- Pets in a playdate visibly socialise on their own often enough to be charming.
+- A right-click on any pet offers things to do with friends' pets.
+- The Online window reads as a small friendly panel, not a settings form or game menu.
 
 ## Non-goals
 
-- Playing across the internet without a VPN. (Say so plainly in the app: "Friends must be on
-  the same Wi-Fi as you.")
-- A public lobby or matchmaking with strangers.
-- Port forwarding / UPnP, NAT traversal, relays.
+- Playing across the internet without a VPN (the app says: "Friends need to be on the same Wi-Fi").
+- Public lobbies or meeting strangers; port forwarding, relays.
 
-## Anti-goals (would be a failure even if it works)
+## Anti-goals
 
-- Anyone on a shared network (school Wi-Fi, café) can walk into a hosted game or see who is in it.
-- The app asks for an address, a key, or mentions http/WSS in the normal path.
-- Hosting makes the offline pet heavier or less reliable when nobody plays online.
+- Pets in a playdate interrupting the user constantly or blocking their clicks on other windows.
+- Anyone on a shared network (school, café) entering a playdate without the code, or seeing who is in it.
+- Any of: server address, http/WSS, keys, in the normal path.
+- Hosting making the offline pet heavier when nobody is online.
 
 ## Design
 
-### Hosting
+### 1. Start / join a playdate
 
-- **Host a game** starts the existing `tigerpet_server` inside the app, in a background thread
-  (uvicorn), listening on all network interfaces, port 8765 (next free port if taken). Its
-  database lives in the app's settings folder, so friends and friendship levels survive restarts.
-- Starting it also: creates the host's own account on it, creates a room, and turns on
-  online play. One click.
-- The host's window shows a big **6-character join code** (the room code) and a **Copy invite
-  link** button.
-- Each hosted game gets a fresh random **registration key**; it is part of the invite link and of
-  what the join code unlocks (see Joining). Without it nobody can create an account on that
-  computer's server.
-- **Stop hosting** (and quitting the app) ends the game for everyone; the window says so before
-  it happens.
-- The first time, Windows and macOS will show their own firewall prompt ("allow TigerPet on
-  private networks?"). The app tells the user beforehand to press Allow.
-- Hosting needs the server libraries, so they are now bundled into the desktop packages
-  (about +12 MB). Running from source on Python 3.10, the Host button is greyed out with the reason.
+- **Start a playdate** runs the existing `tigerpet_server` inside the app (background thread,
+  all network interfaces, port 8765 or the next free one, database in the settings folder),
+  creates the host's account and a room, and shows a big **6-letter code** plus **Copy invite link**.
+- Each playdate gets a fresh random registration key. A joiner proves they know the room code to
+  get it (registration accepts a valid open room code in place of the key), so the code is the
+  only thing anyone types.
+- **Join a playdate** lists playdates found on this Wi-Fi: the joiner broadcasts a small "anyone
+  hosting?" UDP query while that screen is open and hosts reply with name, port and protocol
+  version only (no key, no list of who is there). Pick one, type the code, done.
+  **Paste an invite link** covers networks that block broadcasts and VPNs (Tailscale's 100.64/10
+  addresses are treated as private, like home networks).
+- Remembered playdates are listed first next time.
+- **End playdate** / quitting the app ends it for everyone, with a confirmation first.
+- First time hosting on Windows/macOS: the app warns that the system will ask to allow TigerPet on
+  private networks, and to press Allow.
+- The server libraries are bundled into the desktop packages (~+12 MB). From source on Python 3.10
+  the Start button is disabled with the reason.
+- Accounts are stored per host, so joining Mia's playdate does not replace the account for Ben's.
 
-### Finding and joining
+### 2. Pets living together (the heart of it)
 
-- **Join a game** sends a small "anyone hosting?" UDP broadcast on the local network every couple
-  of seconds while that screen is open; a hosting app answers with a small fixed-format packet
-  (game name, port, protocol version; never the key, never who is playing). Asking rather than
-  having hosts shout means only the host needs a firewall allowance (it already gets one for
-  hosting), not every player who joins. The host stops answering the moment hosting stops.
-- **Join a game** lists games found on this network. Picking one asks for the **join code**
-  shown on the host's screen. Code + game = the client fetches the registration key from the host
-  with that code, creates its account, and joins the room.
-  - The code is the gate: being on the same Wi-Fi lets you see that a game exists, not enter it.
-  - Wrong codes are rate-limited (the server already limits per address).
-- **Paste an invite link** also works (for when broadcast is blocked, e.g. some school/office
-  networks, or over a VPN): the link holds the host address, port, key and room code.
-- Remembered hosts appear at the top of the Join list next time ("Ben's game — last played
-  yesterday").
+- Social scenes happen much more often: about every 8 to 20 s in a room (now 25 to 60 s), the
+  same pair can go again after about 30 s (now 150 s), and each pet rests about 10 s (now 45 s).
+  Pets still only join scenes when calm (not asleep, not dragged), and the per-pet "let my pet play
+  with others by itself" opt-out stays.
+- **All scenes are available from the start**, cuddle included. Friendship levels stay as a
+  fun label and still choose *which* scenes are likelier (closer friends cuddle and groom more),
+  but no longer lock anything.
+- New scene: **run together** (the pair runs side by side across the floor and stops together).
+  Existing: greet, wave, head-bump, groom, share food, dance, play-fight, cuddle, follow, chase, copy.
+- Group activities the pets do together stay (group sleep, group dance, celebrate), started from
+  the right-click menu or Online window.
 
-### The new Online window
+### 3. Right-click
 
-One window, three tabs instead of five:
+Right-click **your pet**:
 
 ```
-┌ TigerPet Online ─────────────────────────────┐
-│  ● Playing in Ben's game        [Leave]      │
-│ ┌ Play ┬ Friends ┬ Settings ┐                 │
-│  Join code:  K7QM2X   [Copy invite link]     │
-│  Pets here:  🐯 Ben  🐰 Mia  🦊 Sam            │
-│  [Games ▸]  [Activities ▸]  [Emotes ▸]       │
-│  Chat: ______________________ [Send]         │
-└──────────────────────────────────────────────┘
+Ben
+──────────────
+Pet
+Play
+Play with  ▸  Mia  ▸  Cuddle
+              Sam      Play together
+              Everyone Run together
+                       Wave · Follow · Dance
+Say ▸  (emotes: heart, wave, happy, laugh…)
+Give ▸  Mia ▸ fish, yarn, star, flower, gift
+──────────────
+Rename… / Animal / Size / Activity / Settings… / Online…
+Hide / Quit
 ```
 
-- **Not playing yet:** a welcome screen with the pet's name (editable), and two big buttons,
-  **Host a game** and **Join a game**, plus one line: "Friends must be on the same Wi-Fi as you.
-  Nothing from your screen, files or keyboard is shared."
-- **Play:** join code / invite (host only), pets here, and the existing games, activities, emotes,
-  gifts and chat behind clear buttons. Host controls (remove player) on the player list.
-- **Friends:** as today (friend code, requests, list, block, mute), worded plainly.
-- **Settings:** privacy choices as today, "Delete my online data", and an **Advanced** section,
-  collapsed, holding "Connect to a server address" for people who do run a real server
-  (`docs/DEPLOYMENT.md` keeps working).
-- Status is shown in words ("Connected", "Lost connection – trying again…", "Ben stopped the
-  game"), never error codes.
+- "Play with" and "Say"/"Give" appear only while in a playdate with someone in it.
+- Asking runs the same server-side scene as the autonomous ones (both screens agree). If the
+  other pet is asleep, being dragged or has opted out, the pet shows a small "?" and nothing happens.
+- **Right-click a friend's pet** offers the same list aimed at that pet. To make that possible, the
+  strip that draws friends' pets accepts clicks on the pets themselves only; every transparent pixel
+  stays click-through, as now. Dragging friends' pets is not allowed.
 
-### Accounts
+### 4. The Online window (uncluttered)
 
-- Accounts become **per host**: the account file holds one entry per server address, so joining
-  Mia's game does not throw away the account on Ben's computer.
+Not in a playdate:
+
+```
+┌ TigerPet Online ───────────────────────┐
+│   🐯  Ben                    [change]   │
+│   [  Start a playdate  ]                │
+│   [  Join a playdate   ]                │
+│   Friends need to be on the same Wi-Fi. │
+│   Nothing from your screen, files or    │
+│   keyboard is ever shared.              │
+│                               ⚙ Settings│
+└─────────────────────────────────────────┘
+```
+
+In a playdate:
+
+```
+┌ Ben's playdate ─────────── ● Connected ┐
+│ Code  K7QM2X   [Copy invite link]       │
+│ Here: 🐯 Ben (you) · 🐰 Mia · 🦊 Sam      │
+│ [Chat ▾]  [Together ▾]  [Friends ▾]     │
+│                          [Leave]        │
+└─────────────────────────────────────────┘
+```
+
+- **Chat ▾** expands the existing short messages; **Together ▾** holds the shared activities
+  (Pomodoro, movie, group sleep/dance/celebrate, photo, toy); **Friends ▾** holds friend code,
+  requests, list with friendship labels, block and mute. Each is collapsed by default.
+- **⚙ Settings** (a small separate dialog): privacy choices as today, "Delete my online data", and
+  a collapsed **Advanced** section with "Connect to a server address" for people running a real
+  server (DEPLOYMENT.md keeps working).
+- Status in words: "Connected", "Lost connection – trying again…", "Ben ended the playdate".
+
+### 5. Removing the minigames
+
+Delete the six minigames end to end: `tigerpet_net/games.py`, `autoplay.py`, the game parts of the
+server and protocol (`GAME_KINDS`, `INPUT_KINDS`, game inputs, game state in snapshots), the game
+panel window, auto-play setting, game-only world props (goal, hurdle, flag, marker, chest, barrel,
+bush, rope, football) and animations only games use if nothing else uses them (`kick`, `pull`),
+their tests and their docs. Keep puppet mode (social scenes need it), the yarn/ball toy, the portal.
+Bump the protocol version so old clients get a clear "please update" message.
 
 ## Constraints
 
-- Desktop app still runs fully offline; nothing listens on the network unless the user presses
-  Host. Hosting stops when the app quits.
-- Keep the existing protocol and server; changes to the server are additive (an endpoint to
-  exchange join code for key; the broadcast lives in the app, not the server).
-- Python 3.10 support for the offline app stays.
-- Tested on Linux for real; Windows/macOS hosting only in CI (firewall prompts cannot be clicked in
-  CI and will be reported as untested).
+- The offline pet is unchanged unless the user starts or joins a playdate; nothing listens on the
+  network until they press Start.
+- Python 3.10 still supported for the offline app.
+- Server changes are additive except for the minigame removal.
+- Real testing is on Linux; Windows/macOS hosting is covered by CI only (system firewall prompts
+  cannot be answered in CI and will be reported as untested).
 
 ## Left to the builder
 
-- Exact broadcast port and packet format; how long a found game stays listed after it goes quiet.
-- Layout details, wording and icons in the Online window (keep it plain and friendly).
-- Whether the code-for-key exchange is a new HTTP endpoint or part of registration (my call:
-  registration accepts `room code` in place of the key when it matches an open room on that server).
-- Which existing tests move; new tests: two apps on one machine host/join via code, via invite link,
-  wrong code refused, stop hosting ends the game, discovery packet parsing ignores junk.
+- Broadcast port and packet format; how long a quiet playdate stays listed.
+- Exact cooldown numbers within the ranges above, tuned by watching it.
+- The run-together choreography; icons and wording.
+- Tests: two apps host/join by code and by link; wrong code refused; ending a playdate; discovery
+  ignores junk packets; right-click scene request accepted/refused; clicks on transparent strip
+  pixels still pass through; no game messages accepted by the server.
 
-## Calls I made (not discussed with Ben)
+## Calls made without asking Ben
 
-- Join code gates entry; being on the same Wi-Fi only shows that a game exists.
-- Discovery shows the game's name only (the host's pet name + "'s game"), not who is playing.
-- Server libraries are bundled into every desktop package (+~12 MB) rather than an optional add-on.
-- The Advanced server-address option stays, hidden, for people with a real server.
+- The code gates entry; being on the same Wi-Fi only shows that a playdate exists.
+- Discovery reveals only "Ben's playdate", not who is in it.
+- Friendship levels stop locking scenes but still flavour them.
+- Friends' pets become right-clickable (not draggable).
+- Server libraries ship in every desktop package.
