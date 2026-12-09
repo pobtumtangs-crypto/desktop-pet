@@ -91,8 +91,8 @@ def test_server_down_then_up_reconnects_and_resumes(make_server, net, tmp_path):
     c.start(s.ws, acct["user"], acct["secret"])
     collect(c, {"welcome"})
     s.stop()
-    assert wait_for(lambda: c.status in (RECONNECTING, CONNECTING), 6)
-    assert c.reason or c.status == RECONNECTING
+    assert wait_for(lambda: c.status == RECONNECTING, 6), c.status      # a drop is always 'reconnecting'
+    assert c.reason, "the user should be told why we are offline"
     assert c.send({"t": "ping"}) is False                      # nothing is queued while offline
     s2 = LiveServer(tmp_path, port=port).start()               # same database, same address
     try:

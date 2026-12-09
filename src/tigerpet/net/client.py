@@ -30,6 +30,7 @@ class NetClient:
         self.client_name = client_name
         self.status = OFFLINE
         self.reason = ""                 # why we are offline, if known
+        self._had_session = False        # signed in at least once: later attempts are 'reconnecting'
         self.latency_ms: float | None = None
         self.last_rx = 0.0
         self.attempts = 0
@@ -48,7 +49,7 @@ class NetClient:
     # ------------------------------------------------------------ UI thread
     def start(self, ws_url: str, user: str, secret: str, ssl_context=None) -> None:
         self.stop()
-        self.status, self.reason, self.attempts = CONNECTING, "", 0
+        self.status, self.reason, self.attempts, self._had_session = CONNECTING, "", 0, False
         ready = threading.Event()
         self._thread = threading.Thread(target=self._run, args=(ws_url, user, secret, ssl_context, ready),
                                         name="tigerpet-net", daemon=True)
@@ -122,7 +123,7 @@ class NetClient:
         backoff = self.min_backoff
         while not self._stop.is_set():
             self.attempts += 1
-            self._set(CONNECTING if self.attempts == 1 else RECONNECTING)
+            self._set(CONNECTING if self.attempts == 1 and not self._had_session else RECONNECTING)
             code = None
             try:
                 kwargs = {"max_size": 65536, "ping_interval": 20, "ping_timeout": 20, "open_timeout": 10,
@@ -140,12 +141,14 @@ class NetClient:
                         raise ConnectionError(self.reason)
                     backoff = self.min_backoff
                     self.attempts = 0
+                    self._had_session = True
                     self.last_rx = time.monotonic()
                     self._inbox.put(first)
                     self._set(ONLINE)
                     await self._session(ws)
             except ConnectionClosed as exc:
                 code = exc.rcvd.code if exc.rcvd else None
+                self.reason = self.reason or "connection lost"
             except asyncio.CancelledError:
                 raise
             except Exception as exc:
