@@ -31,7 +31,7 @@ services:
     restart: unless-stopped
     depends_on: [server]
     environment:
-      TIGERPET_PUBLIC_HOST: ${TIGERPET_PUBLIC_HOST:?set TIGERPET_PUBLIC_HOST in .env}
+      TIGERPET_PUBLIC_HOST: ${TIGERPET_PUBLIC_HOST:-localhost}
     ports:
       - "80:80"
       - "443:443"

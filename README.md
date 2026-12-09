@@ -27,7 +27,7 @@ Windows or macOS.
 
 ## Run it from source
 
-Requires Python 3.10 or newer. Development used 3.13; CI also runs the unit tests on 3.10.
+Requires Python 3.10 or newer for the desktop app (the optional multiplayer server needs 3.11+). Development used 3.13; CI also runs the unit tests on 3.10.
 
 ```bash
 git clone <this repository> desktop-pet && cd desktop-pet

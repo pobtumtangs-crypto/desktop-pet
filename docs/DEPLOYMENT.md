@@ -2,7 +2,7 @@
 
 The server is a small FastAPI/uvicorn app (`src/tigerpet_server`) with a SQLite
 file for accounts and friendships. Rooms and games live in memory. It needs
-Python 3.10+ (or Docker) and nothing else: no external database, no cloud
+Python 3.11+ (or Docker) and nothing else: no external database, no cloud
 service, no AI. It does not import Qt or the desktop client.
 
 **Hosting requirements:** measured on one CPU core, 8 pets in a room cost the

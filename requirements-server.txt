@@ -1,4 +1,4 @@
-# Dependencies of the multiplayer server only (pinned). The desktop app does not need these.
+# Dependencies of the multiplayer server only (pinned). Needs Python 3.11 or newer (the desktop app itself runs on 3.10). The desktop app does not need these.
 fastapi==0.166.0
 uvicorn==0.56.0
 websockets==17.4

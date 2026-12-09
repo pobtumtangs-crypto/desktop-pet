@@ -53,4 +53,12 @@ def run(pet, start, end, step=None):
 
 # Fixtures for the multiplayer tests (tests/mp is on the pytest pythonpath). They live in a module with its own
 # name because two files called conftest.py would collide there.
-from mp_fixtures import make_server, server  # noqa: E402,F401
+try:
+    from mp_fixtures import make_server, server  # noqa: E402,F401
+    SERVER_STACK = True
+except ImportError:                       # the server stack (Python 3.11+) is not installed
+    SERVER_STACK = False
+
+# Tests that need the server stack are skipped, not failed, where it is missing (CI's Python 3.10 job).
+collect_ignore_glob = [] if SERVER_STACK else [
+    "mp/test_server_*.py", "mp/test_client_net.py", "gui/test_gui_multiplayer.py"]

@@ -1,0 +1,9 @@
+# Tests, asset tools, performance measurement and packaging for the desktop client (pinned).
+# Works on Python 3.10; the server tests need requirements-dev.txt (Python 3.11+).
+-r requirements.txt
+pytest==9.2.0
+pillow==13.0.0; python_version >= "3.11"
+pillow==12.3.0; python_version < "3.11"   # last release with Python 3.10 wheels
+psutil==7.2.2
+pyinstaller==6.22.3
+pyinstaller-hooks-contrib==2026.11
