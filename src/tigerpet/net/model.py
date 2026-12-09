@@ -22,6 +22,7 @@ class Pose:
     a: str
     act: str = ""
     connected: bool = True
+    locked: bool = False        # the server is scripting this pet (activity or social scene)
 
 
 @dataclass
@@ -206,7 +207,7 @@ class MultiplayerState:
             self.seq_gaps += msg["n"] - self.snaps[-1].seq - 1
         if self.snaps and msg["n"] <= self.snaps[-1].seq:
             return                                       # out of order or duplicate
-        pets = {p[0]: Pose(p[1], p[2], p[3], p[4], p[5], bool(p[6])) for p in msg["p"]}
+        pets = {p[0]: Pose(p[1], p[2], p[3], p[4], p[5], bool(p[6]), bool(p[7]) if len(p) > 7 else False) for p in msg["p"]}
         self.snaps.append(Snap(now, msg["n"], pets, msg.get("g")))
         self.snaps_seen += 1
         if "g" in msg:
@@ -246,5 +247,5 @@ class MultiplayerState:
             if a is None or abs(b.x - a.x) > 250.0:      # just arrived, or teleported by a script
                 out[uid] = b
                 continue
-            out[uid] = Pose(a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k, b.d, b.a, b.act, b.connected)
+            out[uid] = Pose(a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k, b.d, b.a, b.act, b.connected, b.locked)
         return out

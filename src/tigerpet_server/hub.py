@@ -956,7 +956,8 @@ class Hub:
         if not any(m.dirty for m in room.members.values()) and act is None:
             return
         room.seq += 1
-        pets = [[m.uid, round(m.x, 1), round(m.y, 1), m.d, m.a, m.act, 1 if m.connected else 0]
+        pets = [[m.uid, round(m.x, 1), round(m.y, 1), m.d, m.a, m.act, 1 if m.connected else 0,
+                 1 if m.locked else 0]
                 for m in room.members.values()]
         for m in room.members.values():
             m.dirty = False
