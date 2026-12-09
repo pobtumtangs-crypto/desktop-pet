@@ -27,6 +27,7 @@ from PySide6.QtCore import QObject, QTimer, Signal
 from tigerpet.animation import Animator
 from tigerpet.net import urls
 from tigerpet.net.account import Account, AccountStore, RegisterError, register
+from tigerpet.net.invite import InviteError, parse_code
 from tigerpet.net.client import FATAL, NetClient
 from tigerpet.net.mapping import height_to_logical, height_to_screen, x_to_logical, x_to_screen
 from tigerpet.net.model import MultiplayerState, Pose
@@ -44,10 +45,21 @@ QUIET_KINDS = ("pomodoro", "movie")
 EMOTE_EFFECT = {"heart": "heart", "wave": "sparkle", "happy": "sparkle", "laugh": "sparkle",
                 "confused": "question", "sleepy": "z_big", "angry": "anger", "celebrate": "sparkle"}
 GIFT_ART = {"fish": "fish", "yarn": "yarn", "star": "star", "flower": "flower", "gift_box": "gift_box"}
+# right-click "Play with": (request kind, menu text), most cosy first
+PLAY_CHOICES = (("cuddle", "Cuddle"), ("nuzzle", "Nuzzle"), ("play_fight", "Play together"),
+                ("run_together", "Run together"), ("sit_together", "Sit together"), ("snuggle_nap", "Nap together"),
+                ("follow", "Follow"), ("dance", "Dance"), ("wave", "Wave"))
+EVERYONE_CHOICES = (("group_dance", "Dance together"), ("group_sleep", "Nap together"), ("celebrate", "Celebrate"),
+                    ("toy", "Play with the yarn"))
+SAY_CHOICES = (("heart", "Heart"), ("wave", "Wave"), ("happy", "Happy"), ("laugh", "Laugh"),
+               ("sleepy", "Sleepy"), ("celebrate", "Hooray"))
+GIFT_CHOICES = (("fish", "Fish"), ("yarn", "Yarn"), ("star", "Star"), ("flower", "Flower"), ("gift_box", "Gift"))
+HOST_LABEL = "http://127.0.0.1"   # the account this computer uses on its own playdates (any port)
 
 
 class _Registered(QObject):
     done = Signal(object, str)           # (account dict or None, error text)
+    started = Signal(object, str)        # (HostInfo or None, error text)
 
 
 @dataclass
@@ -95,8 +107,13 @@ class MultiplayerController:
         self._photo_done = False
         self.frames = 0
         self.last_photo: Path | None = None
+        self.hosting = None              # LocalHost while this computer hosts a playdate
+        self.playdate: dict = {}         # role, name, host, port, code, label while in a playdate
+        self._after_welcome = None       # ("create",) or ("join", code) once the client is signed in
+        self._reg = None                 # (account label, websocket URL) of the sign-up in flight
         self._worker = _Registered()
         self._worker.done.connect(self._registered)
+        self._worker.started.connect(self._host_started)
         self.timer = QTimer()
         self.timer.setInterval(50)
         self.timer.timeout.connect(self.pump)
@@ -173,18 +190,23 @@ class MultiplayerController:
             self.connect()
 
     def create_account(self, key: str | None = None) -> str | None:
-        """Register on the server in the background; connects when it succeeds."""
+        """Register on the configured server in the background; connects when it succeeds."""
         try:
-            http, _ws, _s = self.server_urls()
+            http, ws, _s = self.server_urls()
         except urls.UrlError as exc:
             self._set_status("error", str(exc))
             return str(exc)
+        self._sign_up(http, http, ws, key=key)
+        return None
+
+    def _sign_up(self, label: str, http: str, ws: str, key: str | None = None, code: str | None = None) -> None:
         s = self.settings
-        self._set_status("connecting", "creating your account…")
+        self._reg = (label, ws)
+        self._set_status("connecting", "saying hello…")
 
         def work():
             try:
-                data = register(http, s.name, s.name, s.skin, key)
+                data = register(http, s.name, s.name, s.skin, key, code=code)
                 self._worker.done.emit(data, "")
             except RegisterError as exc:
                 self._worker.done.emit(None, str(exc))
@@ -192,18 +214,215 @@ class MultiplayerController:
                 self._worker.done.emit(None, f"unexpected error: {exc}")
 
         threading.Thread(target=work, name="tigerpet-register", daemon=True).start()
-        return None
 
     def _registered(self, data, error: str) -> None:
+        if self._reg is None:
+            return                                        # cancelled (left or ended meanwhile)
+        label, ws = self._reg
+        self._reg = None
         if data is None:
             self._set_status("error", error)
             self._emit("register_failed", error)
+            if self.playdate.get("role") == "host":
+                self._stop_hosting()
+            self.playdate = {}
             return
-        http, ws, _ = self.server_urls()
-        acct = Account(server=http, user=data["user"], secret=data["secret"],
+        acct = Account(server=label, user=data["user"], secret=data["secret"],
                        friend_code=data.get("friend_code", ""), name=self.settings.name)
         self.store.save(acct)
         self._start_client(acct, ws)
+
+    # ------------------------------------------------------------- playdates
+    def start_playdate(self) -> str | None:
+        """Host a playdate on this computer. Returns a reason it cannot, or None once it is starting."""
+        from tigerpet.net.host import HostError, LocalHost, available
+        if self.hosting is not None:
+            return None
+        ok, why = available()
+        if not ok:
+            return why
+        self.disconnect()
+        self._set_status("connecting", "starting your playdate…")
+        self.hosting = LocalHost(self.app.store.path.parent)
+        hosting, name = self.hosting, self.settings.name
+
+        def work():
+            try:
+                info = hosting.start(name)
+                self._worker.started.emit(info, "")
+            except HostError as exc:
+                self._worker.started.emit(None, str(exc))
+            except Exception as exc:
+                self._worker.started.emit(None, f"unexpected error: {exc}")
+
+        threading.Thread(target=work, name="tigerpet-host", daemon=True).start()
+        return None
+
+    def _host_started(self, info, error: str) -> None:
+        if info is None or self.hosting is None:
+            self.hosting = None
+            if error:
+                self._set_status("error", error)
+                self._emit("register_failed", error)
+            return
+        http = f"http://127.0.0.1:{info.port}"
+        ws = f"ws://127.0.0.1:{info.port}/v1/ws"
+        self.playdate = {"role": "host", "name": f"{self.settings.name}'s playdate", "host": "127.0.0.1",
+                         "port": info.port, "code": "", "label": HOST_LABEL}
+        self._after_welcome = ("create",)
+        acct = self.store.load(HOST_LABEL)
+        if acct is None:
+            self._sign_up(HOST_LABEL, http, ws, key=info.key)
+        else:
+            self._start_client(acct, ws)
+
+    def join_playdate(self, host: str, port: int, code: str) -> str | None:
+        """Join a friend's playdate. Returns a reason it cannot, or None once it is joining."""
+        try:
+            code = parse_code(code)
+            port = int(port)
+            if not 1 <= port <= 65535:
+                raise ValueError
+            shown = f"[{host}]" if ":" in host else host
+            http, ws, _secure = urls.normalise(f"http://{shown}:{port}")
+        except InviteError as exc:
+            return str(exc)
+        except (ValueError, urls.UrlError):
+            return "playdates only work with computers on the same Wi-Fi (or the same Tailscale network)"
+        if self.hosting is not None:
+            self.end_playdate()
+        self.disconnect()
+        self.playdate = {"role": "guest", "name": "", "host": host, "port": port, "code": code, "label": http}
+        self._after_welcome = ("join", code)
+        acct = self.store.load(http)
+        if acct is None:
+            self._sign_up(http, http, ws, code=code)
+        else:
+            self._start_client(acct, ws)
+        return None
+
+    def end_playdate(self) -> None:
+        """The host ends the playdate for everyone (the window asks first)."""
+        if self.connected and self.state.in_room and self.state.is_host:
+            self.send({"t": "room_close"})
+            deadline = time.monotonic() + 1.0
+            while time.monotonic() < deadline and self.client is not None and self.client.pending_out():
+                time.sleep(0.02)
+            time.sleep(0.15)                              # let the socket flush the goodbye
+        self.playdate = {}
+        self.disconnect("playdate ended")
+        self._stop_hosting()
+
+    def leave(self) -> None:
+        """A guest leaves the playdate; the others carry on."""
+        if self.connected and self.state.in_room:
+            self.send({"t": "room_leave"})
+            deadline = time.monotonic() + 0.5
+            while time.monotonic() < deadline and self.client is not None and self.client.pending_out():
+                time.sleep(0.02)
+            time.sleep(0.1)
+        self.playdate = {}
+        self.disconnect("left the playdate")
+
+    def _sign_up_again(self) -> None:
+        """The playdate's server does not know our saved account (its data was reset): sign up afresh."""
+        pd = self.playdate
+        pd["retried"] = True
+        self._stop_client()
+        self.store.delete(pd["label"])
+        shown = f"[{pd['host']}]" if ":" in pd["host"] else pd["host"]
+        http, ws = f"http://{shown}:{pd['port']}", f"ws://{shown}:{pd['port']}/v1/ws"
+        self._after_welcome = ("create",) if pd["role"] == "host" else ("join", pd["code"])
+        if pd["role"] == "host" and self.hosting is not None and self.hosting.info is not None:
+            self._sign_up(pd["label"], http, ws, key=self.hosting.info.key)
+        else:
+            self._sign_up(pd["label"], http, ws, code=pd["code"])
+
+    def _stop_hosting(self) -> None:
+        hosting, self.hosting = self.hosting, None
+        if hosting is not None:
+            hosting.stop()
+
+    def members(self) -> list[tuple[str, str, str, str]]:
+        """The other pets here: (uid, owner name, pet name, skin)."""
+        me = self.state.you.get("id")
+        return [(m["id"], m["name"], m.get("pet", m["name"]), m.get("skin", DEFAULT_SKIN))
+                for m in (self.state.room or {}).get("members", []) if m["id"] != me]
+
+    def play_with(self, uid: str, kind: str) -> None:
+        """Ask my pet to do something with another pet now (right-click "Play with")."""
+        if not self.send({"t": "play_with", "user": uid, "kind": kind}):
+            self._puzzled()
+
+    def play_everyone(self, kind: str) -> None:
+        self.send({"t": "activity", "op": "start", "kind": kind})
+
+    def say(self, emote: str) -> None:
+        self.send({"t": "emote", "name": emote})
+        me = self.state.you.get("id")
+        if me:
+            self.state.emotes[me] = (emote, self.now() + 3.0)
+
+    def give(self, uid: str, item: str) -> None:
+        self.send({"t": "gift", "to": uid, "item": item})
+
+    def pet_friend(self, uid: str) -> None:
+        """A left-click on a friend's pet: a little heart over it (and they see mine)."""
+        self.state.emotes[uid] = ("heart", self.now() + 2.0)
+        self.send({"t": "emote", "name": "heart"})
+        self.frame()
+
+    # ----------------------------------------------------------- right-click
+    def add_playdate_menus(self, menu) -> None:
+        """"Play with", "Say" and "Give" on my pet's menu, only while friends' pets are here."""
+        others = self.members() if self.state.in_room else []
+        if not others:
+            return
+        play = menu.addMenu("Play with")
+        for uid, name, _pet, _skin in others:
+            self.fill_play_menu(play.addMenu(name), uid)
+        if self.state.is_host:
+            everyone = play.addMenu("Everyone")
+            for kind, text in EVERYONE_CHOICES:
+                everyone.addAction(text, lambda k=kind: self.play_everyone(k))
+        say = menu.addMenu("Say")
+        for emote, text in SAY_CHOICES:
+            say.addAction(text, lambda e=emote: self.say(e))
+        give = menu.addMenu("Give")
+        for uid, name, _pet, _skin in others:
+            self.fill_give_menu(give.addMenu(name), uid)
+
+    def fill_play_menu(self, menu, uid: str) -> None:
+        for kind, text in PLAY_CHOICES:
+            menu.addAction(text, lambda k=kind, u=uid: self.play_with(u, k))
+
+    def fill_give_menu(self, menu, uid: str) -> None:
+        for item, text in GIFT_CHOICES:
+            menu.addAction(text, lambda i=item, u=uid: self.give(u, i))
+
+    def friend_menu(self, uid: str):
+        """The menu for a right-click on a friend's pet: things my pet can do with it."""
+        from PySide6.QtWidgets import QMenu
+        menu = QMenu()
+        title = menu.addAction(f"{self.state.name_of(uid)}'s {self.state.pet_name_of(uid)}")
+        title.setEnabled(False)
+        menu.addSeparator()
+        self.fill_play_menu(menu, uid)
+        menu.addSeparator()
+        self.fill_give_menu(menu.addMenu("Give"), uid)
+        return menu
+
+    def _stage_click(self, uid: str, button: str, global_pos) -> None:
+        if uid == self.state.you.get("id") or not self.state.in_room:
+            return
+        if button == "right":
+            self.friend_menu(uid).exec(global_pos)
+        else:
+            self.pet_friend(uid)
+
+    def _puzzled(self) -> None:
+        self.app.pet.spawn_emote("question", self.app.now(), life=1600, speed=6.0)
+        self.app._kick()
 
     def _start_client(self, acct: Account, ws: str) -> None:
         self._stop_client()
@@ -231,6 +450,8 @@ class MultiplayerController:
         self._set_status("off", reason)
 
     def shutdown(self) -> None:
+        if self.hosting is not None:
+            self.end_playdate()
         self.disconnect()
         for w in (self.stage, self.window):
             if w is not None:
@@ -293,6 +514,9 @@ class MultiplayerController:
             return
         mapping = {"online": "online", "connecting": "connecting", "reconnecting": "reconnecting"}
         status = mapping.get(c.status)
+        if status is None and c.reason == "auth_failed" and self.playdate and not self.playdate.get("retried"):
+            self._sign_up_again()
+            return
         if status is None:
             if c.reason in FATAL.values() or c.reason:
                 self._set_status("error", c.reason)
@@ -319,10 +543,32 @@ class MultiplayerController:
                 acct.friend_code, acct.name = me.get("code", ""), s.name
                 self.store.save(acct)
             self._known_members = {m["id"] for m in (self.state.room or {}).get("members", [])}
+            after, self._after_welcome = self._after_welcome, None
+            if after and not self.state.in_room:
+                if after[0] == "create":
+                    self.send({"t": "room_create", "name": f"{s.name}'s playdate"[:24], "access": "code"})
+                else:
+                    self.send({"t": "room_join", "code": after[1]})
         elif event == "room":
             self._room_changed(payload)
+            room = payload["room"]
+            if self.playdate and room.get("kind") == "room":
+                self.playdate.update(code=room["code"], name=room.get("name", ""))
+                if self.playdate.get("role") == "guest":
+                    self.playdate["host_name"] = self.state.name_of(room["host"])
+        elif event == "play_with":
+            if not payload.get("ok"):
+                self._puzzled()
         elif event == "left_room":
             reason = payload.get("reason", "")
+            if self.playdate.get("role") == "guest" and reason in ("closed", "host_left"):
+                who = self.playdate.get("host_name") or "The host"
+                self.toast(f"{who} ended the playdate")
+                self._leave_room_visuals()
+                self.playdate = {}
+                self.disconnect(f"{who} ended the playdate")
+                self._emit("ended", who)
+                return
             if reason in ("kicked", "closed", "host_left", "blocked"):
                 self.toast({"kicked": "You were removed from the room", "closed": "The room was closed",
                             "host_left": "The host left", "blocked": "You can no longer be in that room"}[reason])
@@ -352,6 +598,11 @@ class MultiplayerController:
             self.disconnect("account deleted")
         elif event == "error":
             code = payload.get("code", "")
+            if code == "no_such_room" and self.playdate.get("role") == "guest" and not self.state.in_room:
+                self.playdate = {}
+                self.disconnect("that playdate has ended or the code is wrong")
+                self._emit("register_failed", "that playdate has ended or the code is wrong")
+                return
             if code not in ("rate_limited",):
                 self.toast(f"Server: {code.replace('_', ' ')}")
         self._emit(event, payload)
@@ -525,7 +776,9 @@ class MultiplayerController:
     # ------------------------------------------------------------ stage draw
     def _ensure_stage(self):
         if self.stage is None:
-            self.stage = StageWindow(framed=not self.app.can_move, on_top=self.settings.always_on_top)
+            self.stage = StageWindow(framed=not self.app.can_move, on_top=self.settings.always_on_top,
+                                     use_mask=self.app.window.use_mask)
+            self.stage.pet_clicked.connect(self._stage_click)
             self.art = WorldArt()
         return self.stage
 
@@ -630,7 +883,7 @@ class MultiplayerController:
         top = floor_px(pose.y) - (CANVAS_TOP + manifest.anchor[1]) * unit
         label = "" if ghost else self.state.pet_name_of(uid)
         out = [Item(img, left, top, alpha, label, left + 16 * unit, top + (CANVAS_TOP + 2) * unit,
-                    sprite_scale=scale_k)]
+                    sprite_scale=scale_k, uid="" if ghost or uid == self.state.you.get("id") else uid)]
         emote = self.state.emotes.get(uid)
         if emote and not ghost:
             effect = bank.effects.get(EMOTE_EFFECT.get(emote[0], "heart"))

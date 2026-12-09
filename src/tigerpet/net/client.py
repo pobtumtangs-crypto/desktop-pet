@@ -71,6 +71,11 @@ class NetClient:
         self.status = OFFLINE
         self.latency_ms = None
 
+    def pending_out(self) -> bool:
+        """Messages still waiting to be written to the socket."""
+        out = self._out
+        return out is not None and not out.empty()
+
     def send(self, message: dict) -> bool:
         """Queue a message. Returns False (dropping it) unless we are online."""
         loop, out = self._loop, self._out

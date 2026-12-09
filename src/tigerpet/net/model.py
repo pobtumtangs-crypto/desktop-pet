@@ -174,6 +174,8 @@ class MultiplayerState:
             self.gifts.append(dict(msg, t0=now))
             del self.gifts[:-8]
             events.append(("gift", msg))
+        elif kind == "play_with":
+            events.append(("play_with", msg))
         elif kind == "social":
             self.scenes.append(dict(msg, t0=now))
             del self.scenes[:-8]

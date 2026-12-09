@@ -357,6 +357,9 @@ class TigerPetApp:
         if not self.can_move:
             play.setEnabled(False)
             play.setText("Play (not available in stationary mode)")
+        if self.mp is not None:
+            self.mp.add_playdate_menus(menu)
+            menu.addSeparator()
         menu.addAction("Rename…", self.rename)
         animal_menu = menu.addMenu("Animal")
         group0 = QActionGroup(animal_menu)

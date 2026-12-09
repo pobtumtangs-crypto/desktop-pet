@@ -1,8 +1,10 @@
-"""The stage: one transparent, click-through strip along the bottom of the screen.
+"""The stage: one transparent strip along the bottom of the screen.
 
 Remote pets, activity props, portals and name labels are drawn here as ordinary local
-sprites. Nothing on this window is a picture of anyone's desktop, and it never takes
-input: the other players' pets cannot click, type or move anything on this computer.
+sprites. Nothing on this window is a picture of anyone's desktop. Only the friends' pets
+themselves take clicks (left: pet them, right: things to do together); every transparent
+pixel stays click-through, and the pets cannot be dragged. The other players' pets cannot
+click, type or move anything on this computer.
 
 On native Wayland (no window positioning) the stage becomes a small floating panel
 instead, because a compositor will not let an overlay place itself.
@@ -12,11 +14,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from PySide6.QtCore import QRect, Qt
-from PySide6.QtGui import QColor, QFont, QImage, QPainter, QPixmap
+from PySide6.QtCore import QPoint, QRect, Qt, Signal
+from PySide6.QtGui import QColor, QFont, QImage, QPainter, QPixmap, QRegion
 from PySide6.QtWidgets import QWidget
 
-from tigerpet.ui.sprites import to_pixmap
+from tigerpet.ui.sprites import alpha_region, to_pixmap
 
 PANEL_SIZE = (640, 200)
 CACHE_MAX = 300
@@ -33,20 +35,28 @@ class Item:
     label_x: float = 0.0       # centre of the label
     label_y: float = 0.0
     sprite_scale: float = 1.0  # extra size factor (portal pop-in / pop-out)
+    uid: str = ""              # set on a friend's pet: it can be clicked
 
 
 class StageWindow(QWidget):
-    def __init__(self, framed: bool = False, on_top: bool = True):
+    pet_clicked = Signal(str, str, object)      # (uid, "left" | "right", global QPoint)
+
+    def __init__(self, framed: bool = False, on_top: bool = True, use_mask: bool = True):
         flags = Qt.WindowType.Tool | Qt.WindowType.WindowDoesNotAcceptFocus
         if framed:
             flags |= Qt.WindowType.WindowTitleHint | Qt.WindowType.WindowCloseButtonHint
         else:
-            flags |= (Qt.WindowType.FramelessWindowHint | Qt.WindowType.NoDropShadowWindowHint
-                      | Qt.WindowType.WindowTransparentForInput)
+            # Windows and macOS pass clicks on fully transparent pixels through by themselves;
+            # on X11 a window mask of the drawn pixels does the same (``use_mask``).
+            flags |= Qt.WindowType.FramelessWindowHint | Qt.WindowType.NoDropShadowWindowHint
         if on_top:
             flags |= Qt.WindowType.WindowStaysOnTopHint
         super().__init__(None, flags)
         self.framed = framed
+        self.use_mask = use_mask and not framed
+        self._regions: dict[tuple, QRegion] = {}
+        self._hits: list[tuple[str, QRegion]] = []
+        self._mask = QRegion()
         if not framed:
             for attr in (Qt.WidgetAttribute.WA_TranslucentBackground, Qt.WidgetAttribute.WA_NoSystemBackground):
                 self.setAttribute(attr, True)
@@ -91,7 +101,74 @@ class StageWindow(QWidget):
             return
         self._key = key
         self.items = items
+        self._update_hits()
         self.update()
+
+    # ------------------------------------------------------------- clicks
+    def _region(self, it: Item) -> QRegion:
+        """The item's drawn pixels, in stage coordinates."""
+        if it.sprite_scale != 1.0:                      # popping through a portal: its box will do
+            w, h = it.img.width() * self.unit * it.sprite_scale, it.img.height() * self.unit * it.sprite_scale
+            full_w = it.img.width() * self.unit
+            return QRegion(int(it.x + (full_w - w) / 2), int(it.y + it.img.height() * self.unit - h),
+                           max(1, int(w)), max(1, int(h)))
+        key = (it.img.cacheKey(), round(self.unit, 3))
+        region = self._regions.get(key)
+        if region is None:
+            if len(self._regions) > CACHE_MAX:
+                self._regions.clear()
+            region = self._regions[key] = alpha_region(it.img, self.unit)
+        return region.translated(int(round(it.x)), int(round(it.y)))
+
+    def _update_hits(self) -> None:
+        hits, drawn = [], QRegion()
+        for it in self.items:
+            if it.alpha <= 0.02:
+                continue
+            region = self._region(it)
+            if it.uid and it.alpha >= 0.5:
+                hits.append((it.uid, region))
+            if self.use_mask:
+                drawn = drawn.united(region)
+                if it.label:
+                    w = len(it.label) * 7 + 8
+                    drawn = drawn.united(QRegion(int(it.label_x - w / 2), int(it.label_y - 12), w, 16))
+        self._hits = hits
+        if self.use_mask:
+            if drawn.isEmpty():
+                drawn = QRegion(0, 0, 1, 1)            # an empty mask would mean "no mask": the whole strip
+            if drawn != self._mask:
+                self._mask = drawn
+                self.setMask(drawn)
+
+    def pet_at(self, point: QPoint) -> str | None:
+        """The friend's pet drawn at ``point`` (stage coordinates), if any; the front one wins."""
+        for uid, region in reversed(self._hits):
+            if region.contains(point):
+                return uid
+        return None
+
+    def accepts_click(self, point: QPoint) -> bool:
+        return self.pet_at(point) is not None
+
+    def pet_rect(self, uid: str) -> QRect | None:
+        for u, region in self._hits:
+            if u == uid:
+                return region.boundingRect()
+        return None
+
+    def mousePressEvent(self, event) -> None:
+        point = event.position().toPoint()
+        uid = self.pet_at(point)
+        if uid is None:
+            event.ignore()
+            return
+        button = "right" if event.button() == Qt.MouseButton.RightButton else "left"
+        self.pet_clicked.emit(uid, button, event.globalPosition().toPoint())
+        event.accept()
+
+    def contextMenuEvent(self, event) -> None:
+        event.accept()                                  # handled on press
 
     def _pixmap(self, img: QImage) -> QPixmap:
         key = (img.cacheKey(), self.scale)

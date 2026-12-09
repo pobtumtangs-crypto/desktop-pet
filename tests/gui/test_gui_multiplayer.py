@@ -133,9 +133,14 @@ def test_two_apps_see_each_others_pets_with_correct_mapping(live, make_online_ap
     pose = a.mp.state.sample(time.monotonic())[ub]
     assert pose.x == pytest.approx(expected, abs=2.0)
     assert b.mp.state.skin_of(ub) == "red_fox"
-    # the stage is a click-through strip on the bottom of the screen, not a picture of the desktop
-    from PySide6.QtCore import Qt
-    assert a.mp.stage.windowFlags() & Qt.WindowType.WindowTransparentForInput
+    # the stage is a strip on the bottom of the screen, not a picture of the desktop; only the
+    # pets' own pixels take clicks (the window mask), everything else is click-through
+    from PySide6.QtCore import QPoint
+    stage = a.mp.stage
+    assert stage.use_mask and not stage.mask().isEmpty()
+    assert wait_for(lambda: stage.pet_rect(ub) is not None, 3000)
+    empty = QPoint(2, 2) if stage.pet_rect(ub).left() > 60 else QPoint(stage.width() - 3, 2)
+    assert not stage.mask().contains(empty)
     assert a.mp.stage.height() <= 96 * a.unit + 1
     assert a.mp.stage.geometry().bottom() + 1 == a.pet.world.screens[0].bottom
     # the remote pet is drawn at the right fraction of the stage (a newcomer first slides in behind its portal)
