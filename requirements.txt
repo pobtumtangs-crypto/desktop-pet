@@ -1,0 +1,3 @@
+# Runtime dependencies (pinned). Only the Qt "Essentials" modules are needed.
+PySide6-Essentials==6.12.1
+shiboken6==6.12.1

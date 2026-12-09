@@ -26,24 +26,27 @@ QUNS_PRESENTATION_MODE = 4
 class RunKey:
     """Thin wrapper around the registry Run key (replaceable in tests)."""
 
+    def __init__(self, value_name: str = VALUE_NAME):
+        self.value_name = value_name
+
     def get(self) -> str | None:
         import winreg
         try:
             with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY) as key:
-                return winreg.QueryValueEx(key, VALUE_NAME)[0]
+                return winreg.QueryValueEx(key, self.value_name)[0]
         except OSError:
             return None
 
     def set(self, command: str) -> None:
         import winreg
         with winreg.CreateKey(winreg.HKEY_CURRENT_USER, RUN_KEY) as key:
-            winreg.SetValueEx(key, VALUE_NAME, 0, winreg.REG_SZ, command)
+            winreg.SetValueEx(key, self.value_name, 0, winreg.REG_SZ, command)
 
     def delete(self) -> None:
         import winreg
         try:
             with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_SET_VALUE) as key:
-                winreg.DeleteValue(key, VALUE_NAME)
+                winreg.DeleteValue(key, self.value_name)
         except OSError:
             pass
 

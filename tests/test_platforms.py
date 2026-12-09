@@ -150,3 +150,31 @@ def test_real_x11_probe_never_crashes():
     probe = X11Fullscreen()
     result = probe.active_is_fullscreen()
     assert result in (True, False, None)
+
+
+# ------------------------------------------- real OS APIs (each runs on its OS)
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows only")
+def test_real_windows_registry_and_notification_state():
+    """Writes and removes a throw-away Run value (not the real TigerPet one)."""
+    from tigerpet.platforms.windows import RunKey, query_notification_state
+    key = RunKey("TigerPetTestSuite")
+    try:
+        a = WindowsAdapter(run_key=key, notification_state=lambda: 5)
+        a.set_autostart(True)
+        assert a.autostart_enabled() and "tigerpet" in key.get().lower()
+        a.set_autostart(False)
+        assert key.get() is None and not a.autostart_enabled()
+    finally:
+        key.delete()
+    state = query_notification_state()
+    assert state is None or 1 <= state <= 7
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="macOS only")
+def test_real_macos_launch_agent_passes_plutil(tmp_path):
+    import subprocess
+    a = MacAdapter(home=tmp_path)
+    a.set_autostart(True)
+    lint = subprocess.run(["plutil", "-lint", str(a.plist_path)], capture_output=True, text=True)
+    assert lint.returncode == 0, lint.stdout + lint.stderr

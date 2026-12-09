@@ -1,0 +1,47 @@
+{
+  "machine": {
+    "platform": "Linux-6.18.44-fc-v1362-x86_64-with-glibc2.39",
+    "python": "3.13.18",
+    "cpus": 4,
+    "display": ":99"
+  },
+  "method": "psutil CPU time delta / wall time (share of one core); RSS+USS at end",
+  "scenarios": {
+    "calm (movement off, balanced)": {
+      "cpu_percent_avg": 0.392,
+      "cpu_seconds": 0.47,
+      "wall_seconds": 120.0,
+      "rss_mb": 78.3,
+      "uss_mb": 61.1,
+      "peak_rss_mb": 78.3,
+      "threads": 3
+    },
+    "default (balanced, walking)": {
+      "cpu_percent_avg": 0.575,
+      "cpu_seconds": 0.69,
+      "wall_seconds": 120.0,
+      "rss_mb": 78.5,
+      "uss_mb": 61.2,
+      "peak_rss_mb": 78.5,
+      "threads": 3
+    },
+    "energetic": {
+      "cpu_percent_avg": 0.658,
+      "cpu_seconds": 0.79,
+      "wall_seconds": 120.0,
+      "rss_mb": 78.4,
+      "uss_mb": 61.2,
+      "peak_rss_mb": 78.4,
+      "threads": 3
+    },
+    "hidden (via --hide)": {
+      "cpu_percent_avg": 0.008,
+      "cpu_seconds": 0.01,
+      "wall_seconds": 120.0,
+      "rss_mb": 78.4,
+      "uss_mb": 61.3,
+      "peak_rss_mb": 78.4,
+      "threads": 3
+    }
+  }
+}

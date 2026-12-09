@@ -58,6 +58,7 @@ class Effect:
     born: float       # ms
     life: float       # ms
     delay: float = 0  # ms before it appears
+    sticky: bool = False  # belongs to the current state (!, ?, ..., anger)
 
     def visible(self, now: float) -> bool:
         return self.born + self.delay <= now < self.born + self.delay + self.life
@@ -102,8 +103,9 @@ class PetController:
         self.set_size(settings.size)
 
     # ------------------------------------------------------------------ setup
-    def set_size(self, size: int) -> None:
-        self.unit = size / 32.0
+    def set_size(self, size: int, unit: float | None = None) -> None:
+        """`unit` = logical screen px per sprite px (defaults to size / 32)."""
+        self.unit = unit if unit else size / 32.0
         self.body.half_width = 15 * self.unit
         self.body.height = 30 * self.unit
         if self.ball:
@@ -143,6 +145,8 @@ class PetController:
         self.state_until = now + duration_s * 1000 if duration_s else None
         self.launched = False
         self.swiped = False
+        if any(e.sticky for e in self.effects):  # "!" or "..." belong to the old state
+            self.effects = [e for e in self.effects if not e.sticky]
         anim = anim or self._anim_for(state)
         self.animator.play(self.skin.animations[anim], now, restart=True)
         self.dirty = True
@@ -158,7 +162,7 @@ class PetController:
     def _on_enter(self, state: str, now: float) -> None:
         if state in ("happy",):
             self.spawn_emote("heart", now, count=2)
-            self.spawn_emote("sparkle", now, count=1, delay=150)
+            self.spawn_emote("sparkle", now, count=1, delay=150, dx=-9)
         elif state == "love":
             self.spawn_emote("heart", now, count=3)
         elif state == "alert":
@@ -378,14 +382,15 @@ class PetController:
 
     def spawn_emote(self, kind: str, now: float, count: int = 1, rise: bool = True,
                     life: float = 1200, vx: float = 0.0, delay: float = 0,
-                    speed: float = 12.0) -> None:
+                    speed: float = 12.0, dx: float = 0.0) -> None:
         if kind not in self.skin.effects:
             return
         ox, oy = self.emote_origin()
         for i in range(count):
             jitter = self.rng.uniform(-5, 3) if count > 1 else 0
-            self.effects.append(Effect(kind, ox + jitter - 3, oy - 7, vx * self.facing,
-                                       -speed if rise else 0.0, now, life, delay + i * 220))
+            self.effects.append(Effect(kind, ox + jitter - 3 + dx * -self.facing, oy - 7, vx * self.facing,
+                                       -speed if rise else 0.0, now, life, delay + i * 220,
+                                       sticky=not rise))
         self.dirty = True
 
     def spawn_dust(self, now: float) -> None:
