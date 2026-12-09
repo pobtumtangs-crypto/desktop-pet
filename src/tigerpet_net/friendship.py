@@ -2,7 +2,7 @@
 
 Points come only from time spent together in a room and from finishing shared
 activities. They never decay, there are no streaks and nothing here is a
-purchase: higher levels simply unlock a few more social behaviours.
+purchase. Levels lock nothing: closer friends are simply more affectionate.
 """
 
 from __future__ import annotations
@@ -14,12 +14,8 @@ THRESHOLDS = (0, 30, 120, 400)
 POINTS_PER_MINUTE = 1.0
 POINTS_PER_ACTIVITY = 5.0
 
-# the lowest level at which each social behaviour may happen
-UNLOCK_LEVEL = {
-    "greet": 0, "wave": 0, "follow": 1, "dance": 1, "chase": 1, "copy": 1, "celebrate": 0,
-    "headbump": 2, "groom": 2, "share_food": 2, "play_fight": 2,
-    "cuddle": 3, "group_sleep": 3,
-}
+# the cosy, affectionate scenes grow likelier as two pets become closer friends
+AFFECTIONATE = frozenset({"greet", "cuddle", "groom", "sit_together", "snuggle_nap", "headbump"})
 
 
 def level_for(points: float, friends: bool = True) -> int:
@@ -44,5 +40,6 @@ def progress(points: float) -> tuple[int, float, float | None]:
     return level, points, nxt
 
 
-def allowed(behaviour: str, level: int) -> bool:
-    return level >= UNLOCK_LEVEL.get(behaviour, 99)
+def affection(behaviour: str, level: int) -> float:
+    """Weight multiplier for a social scene: 1 for new friends, up to 3 for best friends."""
+    return 1.0 + 0.5 * max(0, min(level, 4)) if behaviour in AFFECTIONATE else 1.0

@@ -102,7 +102,7 @@ def test_social_scenes_run_in_the_server_and_respect_the_opt_out(server):
         room.social.next_at = 0.0
         ev = await host.expect("social", timeout=5)
         assert ev["kind"] == "greet" and set(ev["users"]) == {host.id, a.id}
-        snap = await host.expect("snap", where=lambda m: any(p[5] == "greet" for p in m["p"]), timeout=5)
+        snap = await host.expect("snap", where=lambda m: any(p[4] == "nuzzle" for p in m["p"]), timeout=8)
         assert snap
         await close_all(host, a)
     run(go())
@@ -115,6 +115,35 @@ def test_social_scenes_run_in_the_server_and_respect_the_opt_out(server):
         await host.none("social", wait=1.5)
         await close_all(host, a)
     run(opt_out())
+
+
+def test_asking_my_pet_to_play_with_a_friend(server):
+    async def go():
+        (host, a), _ = await joined_room(server, 2)
+        r = await host.request(t="play_with", user=a.id, kind="cuddle")
+        assert r["t"] == "ok" and r["ok"] is True
+        ev = await a.expect("social", where=lambda m: m["kind"] == "cuddle")
+        assert set(ev["users"]) == {host.id, a.id} and ev["asked"] is True
+        assert (await host.expect("play_with"))["ok"] is True
+        await host.expect("snap", where=lambda m: sum(p[4] == "cuddle" for p in m["p"]) == 2, timeout=8)
+        assert (await host.request(t="play_with", user="b" * 32, kind="dance"))["why"] == "not_here"
+        await a.request(t="settings", social=False)
+        r = await host.request(t="play_with", user=a.id, kind="run_together")
+        assert r["ok"] is False and r["why"] == "opted_out"
+        await a.request(t="settings", social=True)
+        await host.request(t="activity", op="start", kind="movie")
+        await asyncio.sleep(2.1)                                 # 0.5 asks a second, 3 at once
+        r = await host.request(t="play_with", user=a.id, kind="dance")
+        assert r.get("why") == "busy", r
+        assert (await host.request(t="play_with", user=a.id, kind="tag"))["t"] == "error"
+        await close_all(host, a)
+    run(go())
+
+    async def alone():
+        h, = await group(server, 1)
+        assert (await h.request(t="play_with", user="c" * 32, kind="cuddle"))["code"] == "not_in_room"
+        await close_all(h)
+    run(alone())
 
 
 def test_gifts_and_emotes_in_a_room(server):

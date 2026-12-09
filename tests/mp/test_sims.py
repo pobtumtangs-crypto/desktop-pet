@@ -127,19 +127,159 @@ def run_director(d, pets, seconds, level=lambda a, b: 4):
     return events, posed
 
 
+def run_poses(d, pets, seconds, level=lambda a, b: 4):
+    """Every forced pose, as (t, uid, pose)."""
+    out = []
+    for i in range(int(seconds / DT)):
+        poses, _ = d.step(DT, pets, level)
+        out += [(i * DT, u, p) for u, p in poses.items()]
+    return out
+
+
 def test_pets_greet_the_first_time_they_meet():
     d = SocialDirector(random.Random(1))
-    events, _ = run_director(d, views(2), 40)
+    events, _ = run_director(d, views(2), 8)                     # within a few seconds of meeting
     assert events and events[0]["kind"] == "greet"
     assert set(events[0]["users"]) == {IDS[0], IDS[1]}
 
 
-def test_interactions_are_rare_not_constant():
+def test_the_greeting_is_a_nose_touch_and_head_rub_not_a_wave():
+    d = SocialDirector(random.Random(1))
+    poses = run_poses(d, views(2), 14)
+    nuzzling = {}
+    for t, u, p in poses:
+        assert p["a"] != "wave"
+        if p["a"] == "nuzzle":
+            nuzzling.setdefault(round(t, 2), {})[u] = p
+    together = [v for v in nuzzling.values() if len(v) == 2]
+    assert len(together) * DT >= 2.5                             # both rub heads for a few seconds
+    for pair in together:
+        a, b = pair[IDS[0]], pair[IDS[1]]
+        assert abs(a["x"] - b["x"]) <= 22 and a["d"] == -b["d"]  # face to face, noses touching
+        assert a["act"] == b["act"] == "love"
+
+
+def test_calm_pets_play_together_often_but_not_constantly():
     d = SocialDirector(random.Random(2))
     events, _ = run_director(d, views(2), 600)                   # ten minutes
-    assert 3 <= len(events) <= 20, len(events)
-    starts = [e for e in events]
-    assert len(starts) < 600 / 25                                # never more often than the room cooldown
+    assert 10 <= len(events) <= 600 / 8, len(events)
+    d = SocialDirector(random.Random(2))
+    starts = []
+    for i in range(int(300 / DT)):
+        _, ev = d.step(DT, views(3, x0=150, step=150), lambda a, b: 2)
+        starts += [i * DT for _ in ev]
+    assert all(b - a >= 8.0 - 1e-6 for a, b in zip(starts, starts[1:]))   # room cooldown
+    assert starts and starts[0] < 7.0
+
+
+def test_pets_never_wave_at_each_other_on_their_own():
+    for seed in range(15):
+        d = SocialDirector(random.Random(seed))
+        for _, _, p in run_poses(d, views(3, x0=150, step=140), 400, level=lambda a, b: seed % 5):
+            assert p["a"] != "wave"
+
+
+def test_every_scene_is_open_to_new_friends_and_closer_friends_are_more_affectionate():
+    kinds_new, counts = set(), {0: 0, 4: 0}
+    cozy = {"cuddle", "groom", "greet", "snuggle_nap", "sit_together"}
+    for seed in range(25):
+        for level in (0, 4):
+            d = SocialDirector(random.Random(seed))
+            ev, _ = run_director(d, views(2), 900, level=lambda a, b, lv=level: lv)
+            kinds = [e["kind"] for e in ev]
+            if level == 0:
+                kinds_new |= set(kinds)
+            counts[level] += sum(k in cozy for k in kinds)
+    assert {"cuddle", "headbump", "groom", "play_fight", "run_together", "sit_together", "snuggle_nap"} <= kinds_new
+    assert counts[4] > counts[0] * 1.3, counts
+
+
+def test_asking_starts_the_scene_right_away():
+    d = SocialDirector(random.Random(5))
+    pets = views(2)
+    run_director(d, pets, 12)                                    # the greeting just ran: cooldowns are on
+    assert d.request(IDS[0], IDS[1], "cuddle", pets) is None
+    poses, ev = d.step(DT, pets, lambda a, b: 0)
+    assert [e["kind"] for e in ev] == ["cuddle"] and set(poses) == {IDS[0], IDS[1]}
+
+
+def test_asking_preempts_a_scene_in_progress():
+    d = SocialDirector(random.Random(5))
+    pets = views(2)
+    for _ in range(int(8 / DT)):
+        d.step(DT, pets)
+        if d.scenes:
+            break
+    assert d.scenes and d.scenes[0].kind == "greet"
+    assert d.request(IDS[1], IDS[0], "dance", pets) is None
+    assert [s.kind for s in d.scenes] == ["dance"]
+
+
+@pytest.mark.parametrize("change, why", [({"a": "sleep"}, "asleep"), ({"social": False}, "opted_out"),
+                                         ({"a": "drag"}, "busy"), ({"locked": True}, "busy")])
+def test_asking_is_refused_when_the_other_pet_cannot_play(change, why):
+    d = SocialDirector(random.Random(5))
+    pets = views(2)
+    pets[1].update(change)
+    assert d.request(IDS[0], IDS[1], "cuddle", pets) == why
+    assert d.scenes == []
+
+
+def test_asking_a_pet_that_is_not_here_is_refused():
+    d = SocialDirector(random.Random(5))
+    assert d.request(IDS[0], "nobody", "cuddle", views(2)) == "not_here"
+    assert d.request(IDS[0], IDS[0], "cuddle", views(2)) == "not_here"
+
+
+def test_asking_still_works_when_my_own_pet_has_the_opt_out():
+    d = SocialDirector(random.Random(5))
+    pets = views(2)
+    pets[0]["social"] = False                                    # I said no to *automatic* scenes, not to asking
+    assert d.request(IDS[0], IDS[1], "cuddle", pets) is None
+    for _ in range(20):
+        d.step(DT, pets)
+    assert d.scenes and d.scenes[0].kind == "cuddle"
+
+
+def test_running_together_side_by_side_then_stopping_together():
+    d = SocialDirector(random.Random(8))
+    pets = views(2, x0=300.0, step=60.0)
+    assert d.request(IDS[0], IDS[1], "run_together", pets) is None
+    poses = run_poses(d, pets, 15)
+    by_t = {}
+    for t, u, p in poses:
+        by_t.setdefault(round(t, 2), {})[u] = p
+    running = [v for v in by_t.values() if len(v) == 2 and v[IDS[0]]["a"] == v[IDS[1]]["a"] == "run"]
+    assert len(running) * DT >= 1.5
+    for v in running:
+        assert abs(v[IDS[0]]["x"] - v[IDS[1]]["x"]) <= 34 and v[IDS[0]]["d"] == v[IDS[1]]["d"]
+    xs = [v[IDS[0]]["x"] for v in running]
+    assert max(xs) - min(xs) >= 120
+    last = by_t[max(by_t)]
+    assert last[IDS[0]]["a"] == last[IDS[1]]["a"] == "happy" and not d.scenes
+
+
+def test_sitting_together_and_a_snuggle_nap():
+    d = SocialDirector(random.Random(9))
+    pets = views(2)
+    assert d.request(IDS[0], IDS[1], "sit_together", pets) is None
+    anims = {p["a"] for _, _, p in run_poses(d, pets, 16)}
+    assert {"sit", "nuzzle"} <= anims
+    d = SocialDirector(random.Random(9))
+    assert d.request(IDS[0], IDS[1], "snuggle_nap", pets) is None
+    poses = run_poses(d, pets, 22)
+    sleeping = [p for _, _, p in poses if p["a"] == "sleep"]
+    assert len(sleeping) * DT / 2 >= 8 and all(p["act"] == "love" for p in sleeping)
+
+
+def test_every_request_kind_runs_a_scene():
+    from tigerpet_net.protocol import REQUEST_KINDS
+    for kind in REQUEST_KINDS:
+        d = SocialDirector(random.Random(1))
+        pets = views(2)
+        assert d.request(IDS[0], IDS[1], kind, pets) is None, kind
+        _, ev = d.step(DT, pets)
+        assert ev and set(ev[0]["users"]) == {IDS[0], IDS[1]}, kind
 
 
 def test_disabled_social_never_runs_and_stops_a_scene():
@@ -161,19 +301,6 @@ def test_busy_pets_are_left_alone():
     assert run_director(d, pets, 120)[0] == []
     pets = views(2, locked=True)
     assert run_director(d, pets, 120)[0] == []
-
-
-def test_strangers_only_get_polite_interactions_and_best_friends_get_cuddles():
-    kinds_stranger, kinds_best = set(), set()
-    for seed in range(25):
-        d = SocialDirector(random.Random(seed))
-        ev, _ = run_director(d, views(2), 900, level=lambda a, b: 0)
-        kinds_stranger |= {e["kind"] for e in ev}
-        d = SocialDirector(random.Random(seed))
-        ev, _ = run_director(d, views(2), 900, level=lambda a, b: 4)
-        kinds_best |= {e["kind"] for e in ev}
-    assert kinds_stranger <= {"greet", "wave", "celebrate"}, kinds_stranger
-    assert {"cuddle", "headbump", "groom", "share_food", "play_fight", "follow", "chase", "copy", "dance"} <= kinds_best
 
 
 def test_scenes_never_overlap_and_meeting_points_keep_clear_of_bystanders():

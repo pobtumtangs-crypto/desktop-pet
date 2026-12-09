@@ -1,17 +1,22 @@
 """Autonomous social interactions between pets that share a room.
 
-A ``SocialDirector`` lives in every room. Roughly every half minute (never
-constantly) it may choose two idle, willing pets and run a short, scripted,
-coordinated scene between them: a greeting, a wave, cuddling, a head bump...
-The server runs the script and forces the poses, so both screens show the same
-thing. Choices use weighted randomness from the room's seeded generator, so a
-room's behaviour is reproducible in tests. Rules:
+A ``SocialDirector`` lives in every room. Every 8 to 20 seconds it may choose
+two calm, willing pets and run a short, scripted, coordinated scene between
+them: a nose touch and head rub, cuddling, sitting together, running side by
+side, a snuggly nap... The server runs the script and forces the poses, so both
+screens show the same thing. Choices use weighted randomness from the room's
+seeded generator, so a room's behaviour is reproducible in tests. Rules:
 
 * both pets must have "social interactions" switched on (the opt-out);
 * only calm pets are drawn in (not asleep, being dragged, jumping, in an activity);
-* per-room, per-pair and per-pet cooldowns keep it from becoming distracting;
-* friendship level unlocks the closer behaviours (see friendship.UNLOCK_LEVEL);
-* the meeting spot is chosen away from the other pets so scenes do not overlap.
+* per-room, per-pair and per-pet cooldowns keep it lively without being constant;
+* every scene is open to everyone; closer friends are simply more affectionate
+  (see friendship.affection);
+* the meeting spot is chosen away from the other pets so scenes do not overlap;
+* an owner can ask for a scene (``request``): it starts at once, unless the
+  other pet is asleep, busy or has opted out.
+
+Pets never wave at each other on their own: waving is not something animals do.
 """
 
 from __future__ import annotations
@@ -20,29 +25,41 @@ import math
 import random
 from typing import Callable
 
-from tigerpet_net.friendship import allowed
+from tigerpet_net.friendship import affection
 from tigerpet_net.motion import EDGE, clamp
 from tigerpet_net.protocol import ROOM_W
 
 WALK = 44.0
 CALM_ANIMS = frozenset({"idle", "blink", "look", "walk", "sit", "lie", "yawn", "scratch", "think", "stretch"})
 
-# kind -> (gap between the pair, initiator anim, partner anim, seconds, act word)
-PAIR_SCENES = {
-    "greet": (26.0, "wave", "happy", 1.8, "greet"),
-    "wave": (46.0, "wave", "wave", 2.2, "wave"),
-    "headbump": (26.0, "headbump", "headbump", 1.6, "headbump"),
-    "groom": (14.0, "groom", "sit", 4.5, "groom"),
-    "share_food": (20.0, "eat", "eat", 4.0, "fish"),
-    "dance": (32.0, "dance", "dance", 6.0, "dance"),
-    "play_fight": (16.0, "playfight", "playfight", 4.0, "playfight"),
-    "cuddle": (14.0, "cuddle", "cuddle", 5.0, "love"),
+# Face-to-face scenes as beats: kind -> [(seconds, anim a, anim b, gap, act word, facing)].
+# facing "face": they look at each other; "same": side by side, looking the same way.
+BEATS = {
+    # walk up, touch noses, rub heads and cheeks, then step back happy
+    "greet": [(0.8, "look", "look", 16.0, "love", "face"), (3.5, "nuzzle", "nuzzle", 13.0, "love", "face"),
+              (0.7, "happy", "happy", 24.0, "love", "face")],
+    "wave": [(2.2, "wave", "wave", 46.0, "wave", "face")],                 # only when an owner asks
+    "headbump": [(1.6, "headbump", "headbump", 26.0, "headbump", "face")],
+    "groom": [(4.5, "groom", "sit", 14.0, "groom", "face")],
+    "share_food": [(4.0, "eat", "eat", 20.0, "fish", "face")],
+    "dance": [(6.0, "dance", "dance", 32.0, "dance", "face")],
+    "play_fight": [(4.0, "playfight", "playfight", 16.0, "playfight", "face")],
+    "cuddle": [(5.0, "cuddle", "cuddle", 14.0, "love", "face")],
+    # sit shoulder to shoulder, turn for a little head rub, then sit together again
+    "sit_together": [(3.5, "sit", "sit", 18.0, "love", "same"), (2.0, "nuzzle", "nuzzle", 13.0, "love", "face"),
+                     (3.5, "sit", "sit", 18.0, "love", "same")],
+    # curl up nose to nose and fall asleep together
+    "snuggle_nap": [(1.5, "lie", "lie", 12.0, "love", "face"), (12.0, "sleep", "sleep", 12.0, "love", "face"),
+                    (0.8, "wake", "wake", 14.0, "love", "face")],
 }
-OTHER_KINDS = ("follow", "chase", "copy")
-WEIGHTS = {"greet": 3.0, "wave": 3.0, "follow": 2.0, "dance": 1.5, "chase": 1.5, "copy": 1.0,
-           "headbump": 1.5, "groom": 1.0, "share_food": 1.0, "play_fight": 1.5, "cuddle": 1.5}
+OTHER_KINDS = ("follow", "chase", "copy", "run_together")
+WEIGHTS = {"greet": 1.5, "follow": 1.5, "dance": 1.0, "chase": 1.2, "copy": 0.8, "run_together": 1.5,
+           "headbump": 1.5, "groom": 1.0, "share_food": 1.0, "play_fight": 1.3, "cuddle": 1.2,
+           "sit_together": 1.2, "snuggle_nap": 0.6}
+# what an owner can ask for (protocol.REQUEST_KINDS) -> the scene that runs
+REQUESTS = {"nuzzle": "greet"}
 COPY_STEPS = ((1.2, "walk", 36.0, 0), (0.8, "jump", 0.0, 1), (1.6, "dance", 0.0, 0),
-              (1.2, "wave", 0.0, 0), (1.2, "walk", -36.0, 0))
+              (1.2, "happy", 0.0, 0), (1.2, "walk", -36.0, 0))
 
 
 def _pose(x, y, d, a, act=""):
@@ -71,27 +88,39 @@ class Scene:
     uids: tuple[str, ...] = ()
     done = False
     duration = 0.0
+    asked_by: frozenset = frozenset()     # owners who asked for it: their own opt-out does not stop it
 
     def step(self, dt: float) -> dict[str, dict]:
         raise NotImplementedError
 
 
 class PairScene(Scene):
-    """Walk to a meeting point, then act out the scene face to face."""
+    """Walk to a meeting point, then act out the scene's beats together."""
 
     def __init__(self, kind, a, b, xa, xb, meet):
         self.kind, self.uids = kind, (a, b)
-        gap, self.anim_a, self.anim_b, self.hold, self.act = PAIR_SCENES[kind]
-        self.duration = self.hold
+        self.beats = BEATS[kind]
+        self.duration = self.hold = sum(beat[0] for beat in self.beats)
+        gap = self.beats[0][3]
         self.wa, self.wb = Walker(xa), Walker(xb)
         self.spot_a = clamp(meet - gap / 2.0, EDGE, ROOM_W - EDGE)
         self.spot_b = clamp(meet + gap / 2.0, EDGE, ROOM_W - EDGE)
         if self.spot_b - self.spot_a < gap - 0.5:        # squeezed against a wall
             self.spot_a, self.spot_b = (EDGE, EDGE + gap) if meet < ROOM_W / 2 else (ROOM_W - EDGE - gap, ROOM_W - EDGE)
+        self.centre = (self.spot_a + self.spot_b) / 2.0
         self.flip = xa > xb                               # never make the pair walk through each other
         if self.flip:
             self.spot_a, self.spot_b = self.spot_b, self.spot_a
         self.phase, self.t, self.waited = "approach", 0.0, 0.0
+
+    def _beat(self):
+        start, prev_gap = 0.0, self.beats[0][3]
+        for i, beat in enumerate(self.beats):
+            if self.t < start + beat[0] or i == len(self.beats) - 1:
+                return beat, self.t - start, prev_gap
+            start += beat[0]
+            prev_gap = beat[3]
+        raise AssertionError("unreachable")
 
     def step(self, dt):
         a, b = self.uids
@@ -107,17 +136,72 @@ class PairScene(Scene):
             return {a: _pose(self.wa.x, 0.0, self.wa.d, "walk"), b: _pose(self.wb.x, 0.0, self.wb.d, "walk")}
         if self.t >= self.hold:
             self.done = True
+        (secs, anim_a, anim_b, gap, act, facing), into, prev_gap = self._beat()
+        gap = prev_gap + (gap - prev_gap) * min(1.0, into / 0.3)      # ease between beats
         wob = 0.0
         ya = yb = 0.0
-        if self.kind == "headbump":                       # lunge together at the middle of the scene
-            wob = 5.0 * math.sin(math.pi * min(1.0, self.t / self.hold)) ** 2
+        if anim_a == "nuzzle":                            # rub heads: lean in and out, a little out of step
+            wob = 1.5 * math.sin(into * 7.0)
+        elif self.kind == "headbump":                     # lunge together at the middle of the scene
+            wob = 5.0 * math.sin(math.pi * min(1.0, into / secs)) ** 2
         elif self.kind == "play_fight":
-            wob = 3.0 * math.sin(self.t * 11.0)
-            ya = max(0.0, 5.0 * math.sin(self.t * 9.0))
-            yb = max(0.0, 5.0 * math.sin(self.t * 9.0 + 2.0))
+            wob = 3.0 * math.sin(into * 11.0)
+            ya = max(0.0, 5.0 * math.sin(into * 9.0))
+            yb = max(0.0, 5.0 * math.sin(into * 9.0 + 2.0))
         sign = -1 if self.flip else 1
-        return {a: _pose(self.spot_a + sign * wob, ya, sign, self.anim_a, self.act),
-                b: _pose(self.spot_b - sign * wob, yb, -sign, self.anim_b, self.act)}
+        left = clamp(self.centre - gap / 2.0, EDGE, ROOM_W - EDGE)
+        right = clamp(self.centre + gap / 2.0, EDGE, ROOM_W - EDGE)
+        xa, xb = (right, left) if self.flip else (left, right)
+        if facing == "face":
+            da, db = sign, -sign
+        else:
+            da = db = 1 if self.centre < ROOM_W / 2 else -1
+        return {a: _pose(xa + sign * wob, ya, da, anim_a, act),
+                b: _pose(xb - sign * wob, yb, db, anim_b, act)}
+
+
+class RunTogetherScene(Scene):
+    """Line up side by side, run across the floor together, then stop together."""
+
+    kind = "run_together"
+    GAP = 22.0
+    SPEED = 80.0
+
+    def __init__(self, a, b, xa, xb):
+        self.uids = (a, b)
+        mid = (xa + xb) / 2.0
+        self.dir = 1 if ROOM_W - mid > mid else -1        # towards the roomier side
+        # the pet further along leads, so nobody runs through the other
+        lead_first = (xa - xb) * self.dir >= 0
+        self.lead, self.tail = (a, b) if lead_first else (b, a)
+        self.wl = Walker(xa if lead_first else xb)
+        self.wt = Walker(xb if lead_first else xa)
+        self.target = clamp(self.wl.x + self.dir * 170.0, EDGE + 30.0, ROOM_W - EDGE - 30.0)
+        self.phase, self.t = "line_up", 0.0
+        self.duration = 170.0 / self.SPEED + 1.2
+
+    def step(self, dt):
+        self.t += dt
+        lead, tail = self.lead, self.tail
+        if self.phase == "line_up":
+            ready = self.wt.go(self.wl.x - self.dir * self.GAP, WALK, dt)
+            self.wl.d = self.dir
+            if ready or self.t > 6.0:
+                self.phase, self.t = "run", 0.0
+            return {lead: _pose(self.wl.x, 0.0, self.dir, "look", "run"),
+                    tail: _pose(self.wt.x, 0.0, self.wt.d, "walk", "run")}
+        if self.phase == "run":
+            arrived = self.wl.go(self.target, self.SPEED, dt)
+            jostle = 5.0 * math.sin(self.t * 4.0)          # they bump along, now one nose ahead, now the other
+            self.wt.x = clamp(self.wl.x - self.dir * (self.GAP + jostle), EDGE, ROOM_W - EDGE)
+            if arrived or self.t > 6.0:
+                self.phase, self.t = "stop", 0.0
+            return {lead: _pose(self.wl.x, 0.0, self.dir, "run", "run"),
+                    tail: _pose(self.wt.x, 0.0, self.dir, "run", "run")}
+        if self.t >= 1.2:
+            self.done = True
+        return {lead: _pose(self.wl.x, 0.0, -self.dir, "happy", "run"),     # turn to each other, pleased
+                tail: _pose(self.wt.x, 0.0, self.dir, "happy", "run")}
 
 
 class FollowScene(Scene):
@@ -267,18 +351,22 @@ class GroupScene(Scene):
 
 
 class SocialDirector:
-    ROOM_COOLDOWN = (25.0, 60.0)       # seconds between scenes in one room
-    PAIR_COOLDOWN = 150.0
-    PET_COOLDOWN = 45.0
+    ROOM_COOLDOWN = (8.0, 20.0)        # seconds between scene starts in one room
+    PAIR_COOLDOWN = 30.0               # the same two pets, after their last scene ended
+    PET_COOLDOWN = 10.0                # a little rest for each pet
+    FIRST_MEETING = (3.0, 6.0)         # two pets say hello this soon after meeting
 
     def __init__(self, rng: random.Random):
         self.rng = rng
         self.clock = 0.0
-        self.next_at = rng.uniform(5.0, 12.0)
+        self.next_at = rng.uniform(*self.FIRST_MEETING)
+        self.last_start = -1e9
         self.scenes: list[Scene] = []
         self.pair_cd: dict[frozenset, float] = {}
         self.pet_cd: dict[str, float] = {}
         self.met: set[frozenset] = set()
+        self.seen: set[str] = set()
+        self.pending: list[dict] = []
         self.enabled = True
 
     def reset(self) -> None:
@@ -293,10 +381,15 @@ class SocialDirector:
         """Advance scenes. Returns ({uid: pose} to force, [events to tell clients])."""
         self.clock += dt
         views = {p["uid"]: p for p in pets}
+        if set(views) - self.seen:                       # someone new arrived: say hello soon
+            if self.seen:
+                soon = self.clock + self.rng.uniform(*self.FIRST_MEETING)
+                self.next_at = max(min(self.next_at, soon), self.last_start + self.ROOM_COOLDOWN[0])
+            self.seen |= set(views)
         poses: dict[str, dict] = {}
-        events: list[dict] = []
+        events, self.pending = self.pending, []
         for scene in list(self.scenes):
-            ok = all(u in views and views[u]["social"] for u in scene.uids)
+            ok = all(u in views and (views[u]["social"] or u in scene.asked_by) for u in scene.uids)
             if not ok or not self.enabled:
                 self.scenes.remove(scene)
                 self._cool(scene)
@@ -308,14 +401,49 @@ class SocialDirector:
         if self.enabled and self.clock >= self.next_at and not self.scenes:
             scene = self._choose(views, level_of or (lambda a, b: 2))
             if scene is not None:
-                self.scenes.append(scene)
+                self._start(scene)
                 poses.update(scene.step(0.0))
-                events.append({"kind": scene.kind, "users": list(scene.uids), "dur": round(scene.duration, 1),
-                               "phase": "start"})
+                events.append(self._event(scene))
                 self.next_at = self.clock + self.rng.uniform(*self.ROOM_COOLDOWN)
             else:
-                self.next_at = self.clock + 4.0
+                self.next_at = self.clock + 1.0
         return poses, events
+
+    def request(self, a: str, b: str, kind: str, pets: list[dict]) -> str | None:
+        """Owner ``a`` asks their pet to do ``kind`` with pet ``b``.
+
+        Returns None when the scene starts (now, whatever the cooldowns), or why not:
+        "not_here", "opted_out", "asleep" or "busy".
+        """
+        views = {p["uid"]: p for p in pets}
+        if a == b or a not in views or b not in views:
+            return "not_here"
+        mine, theirs = views[a], views[b]
+        if not theirs["social"]:
+            return "opted_out"
+        if theirs["a"] == "sleep":
+            return "asleep"
+        in_scene = self.busy()
+        for uid, v in ((a, mine), (b, theirs)):
+            if v["a"] == "drag" or (v.get("locked") and uid not in in_scene):
+                return "busy"
+        for scene in [s for s in self.scenes if a in s.uids or b in s.uids]:
+            self.scenes.remove(scene)
+        scene = self._pair_scene(REQUESTS.get(kind, kind), a, b, views)
+        scene.asked_by = frozenset((a,))
+        self._start(scene)
+        self.pending.append({**self._event(scene), "asked": True})
+        return None
+
+    def _start(self, scene: Scene) -> None:
+        self.scenes.append(scene)
+        self.last_start = self.clock
+        if len(scene.uids) == 2:
+            self.met.add(frozenset(scene.uids))
+
+    @staticmethod
+    def _event(scene: Scene) -> dict:
+        return {"kind": scene.kind, "users": list(scene.uids), "dur": round(scene.duration, 1), "phase": "start"}
 
     def _cool(self, scene: Scene) -> None:
         for u in scene.uids:
@@ -347,9 +475,7 @@ class SocialDirector:
             return None
         # a group scene now and then when there are three or more calm pets
         if len(eligible) >= 3 and self.rng.random() < 0.15:
-            lowest = min(level_of(a, b) for i, a in enumerate(eligible) for b in eligible[i + 1:])
-            kinds = ["celebrate"] + (["group_sleep"] if allowed("group_sleep", lowest) else [])
-            kind = self.rng.choice(kinds)
+            kind = self.rng.choice(["celebrate", "group_sleep"])
             return GroupScene(kind, eligible, {u: views[u]["x"] for u in eligible})
         pairs = [(a, b) for i, a in enumerate(eligible) for b in eligible[i + 1:]
                  if self.pair_cd.get(frozenset((a, b)), 0.0) <= self.clock]
@@ -358,15 +484,14 @@ class SocialDirector:
         fresh = [p for p in pairs if frozenset(p) not in self.met]
         if fresh:                                        # first meeting: always say hello
             a, b = self.rng.choice(fresh)
-            self.met.add(frozenset((a, b)))
             return self._pair_scene("greet", a, b, views)
         weights = [1.0 / (1.0 + abs(views[a]["x"] - views[b]["x"]) / 150.0) for a, b in pairs]
         a, b = self.rng.choices(pairs, weights)[0]
         if self.rng.random() < 0.5:
             a, b = b, a
         level = level_of(a, b)
-        kinds = [k for k in WEIGHTS if allowed(k, level)]
-        kind = self.rng.choices(kinds, [WEIGHTS[k] for k in kinds])[0]
+        kinds = list(WEIGHTS)
+        kind = self.rng.choices(kinds, [WEIGHTS[k] * affection(k, level) for k in kinds])[0]
         return self._pair_scene(kind, a, b, views)
 
     def _pair_scene(self, kind: str, a: str, b: str, views: dict[str, dict]) -> Scene:
@@ -375,6 +500,8 @@ class SocialDirector:
             return FollowScene(a, b, xa, xb, self.rng)
         if kind == "chase":
             return ChaseScene(a, b, xa, xb, self.rng)
+        if kind == "run_together":
+            return RunTogetherScene(a, b, xa, xb)
         meet = self._meeting_point(views[a], views[b], views, {a, b})
         if kind == "copy":
             return CopyScene(a, b, xa, xb, meet)

@@ -148,7 +148,7 @@ class Hub:
             "room_kick": self.h_room_kick, "room_close": self.h_room_close,
             "room_transfer": self.h_room_transfer, "room_settings": self.h_room_settings,
             "invite": self.h_invite, "visit_invite": self.h_visit_invite, "visit_request": self.h_visit_request,
-            "invite_reply": self.h_invite_reply, "pet": self.h_pet, "emote": self.h_emote, "say": self.h_say,
+            "invite_reply": self.h_invite_reply, "pet": self.h_pet, "emote": self.h_emote, "play_with": self.h_play_with, "say": self.h_say,
             "gift": self.h_gift, "activity": self.h_activity, "input": self.h_input,
             "delete_account": self.h_delete_account,
         }
@@ -776,6 +776,19 @@ class Hub:
         for uid in room.members:
             if uid != conn.uid and not self.db.is_muted(uid, conn.uid):
                 self.send_to(uid, payload)
+
+    def h_play_with(self, conn, msg):
+        """Right-click "Play with": run a scene between my pet and another pet in the room now."""
+        room = self._room_of(conn.uid)
+        if room is None:
+            raise ProtocolError("not_in_room")
+        if room.activity is not None or room.social is None:
+            why = "busy"
+        else:
+            why = room.social.request(conn.uid, msg["user"], msg["kind"], self._social_view(room))
+        reply = {"ok": why is None, "why": why or "", "user": msg["user"], "kind": msg["kind"]}
+        conn.send({"t": "play_with", **reply})
+        return reply
 
     def h_say(self, conn, msg):
         target = msg["to"]

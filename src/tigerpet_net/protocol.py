@@ -53,6 +53,9 @@ ANIMATIONS = (
 )
 ACTIVITY_KINDS = ("pomodoro", "movie", "group_sleep", "group_dance", "celebrate", "photo",
                   "toy")
+# what an owner can ask their pet to do with another pet (right-click "Play with")
+REQUEST_KINDS = ("cuddle", "nuzzle", "play_fight", "run_together", "sit_together", "snuggle_nap",
+                 "wave", "follow", "dance")
 INPUT_KINDS = ("toy",)             # batting the shared toy is the only input left
 
 FRIEND_LEVELS = ("Stranger", "Acquaintance", "Friend", "Close friend", "Best friend")
@@ -176,6 +179,7 @@ CLIENT_SCHEMAS: dict[str, dict[str, tuple[Check, bool]]] = {
             "d": (one_of(-1, 1), True), "a": (one_of(*ANIMATIONS), True),
             "act": (text(16), False)},
     "emote": {"name": (one_of(*EMOTES), True)},
+    "play_with": {"user": (uid, True), "kind": (one_of(*REQUEST_KINDS), True)},
     "say": {"to": (uid, True), "text": (text(MAX_TEXT, 1), True)},
     "gift": {"to": (uid, True), "item": (one_of(*GIFT_ITEMS), True)},
     "activity": {"op": (one_of("start", "cancel"), True),
