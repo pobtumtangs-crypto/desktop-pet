@@ -18,13 +18,14 @@ from tigerpet_server.db import Database
 
 
 class LiveServer:
-    def __init__(self, tmp_path: Path | None = None, **cfg_kw):
+    def __init__(self, tmp_path: Path | None = None, port: int = 0, **cfg_kw):
         cfg = ServerConfig(db_path=str((tmp_path or Path(".")) / "t.db") if tmp_path else ":memory:", **cfg_kw)
+        self.requested_port = port
         self.cfg = cfg
         self.db = Database(cfg.db_path)
         self.app = create_app(cfg, self.db)
         self.hub = self.app.state.hub
-        conf = uvicorn.Config(self.app, host="127.0.0.1", port=0, log_level="warning", ws_max_size=8192,
+        conf = uvicorn.Config(self.app, host="127.0.0.1", port=port, log_level="warning", ws_max_size=8192,
                               lifespan="on", ws_ping_interval=None)
         self.server = uvicorn.Server(conf)
         self.thread = threading.Thread(target=self.server.run, daemon=True)
@@ -36,6 +37,7 @@ class LiveServer:
             time.sleep(0.02)
         assert self.server.started, "server did not start"
         port = self.server.servers[0].sockets[0].getsockname()[1]
+        self.port = port
         self.http = f"http://127.0.0.1:{port}"
         self.ws = f"ws://127.0.0.1:{port}/v1/ws"
         return self

@@ -146,8 +146,8 @@ display_name = text(MAX_NAME, 1)
 CLIENT_SCHEMAS: dict[str, dict[str, tuple[Check, bool]]] = {
     "auth": {"user": (uid, True), "secret": (text(128, 16), True),
              "v": (integer(1, 1000), True), "client": (text(40), False)},
-    "ping": {"c": (number(0, 1e12), False)},
-    "pong": {"c": (number(0, 1e12), False)},
+    "ping": {"c": (number(0, 1e14), False)},
+    "pong": {"c": (number(0, 1e14), False)},
     "profile": {"name": (display_name, False), "pet": (display_name, False),
                 "skin": (skin_id, False)},
     "settings": {"invites": (one_of(*INVITE_POLICIES), False),
@@ -198,7 +198,7 @@ def parse(raw: str | bytes) -> dict:
         raise ProtocolError("too_large")
     try:
         data = json.loads(raw)
-    except ValueError as exc:
+    except (ValueError, RecursionError) as exc:      # RecursionError: absurdly deep nesting
         raise ProtocolError("bad_json") from exc
     if not isinstance(data, dict):
         raise ProtocolError("bad_json", "expected an object")

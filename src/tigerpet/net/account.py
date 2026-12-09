@@ -1,0 +1,88 @@
+"""The multiplayer account kept on this computer (separate from settings.json).
+
+It holds the account id and the secret key the server gave us. The file is
+readable only by the current user where the OS supports it. Deleting the
+account from Settings removes it from the server and from here.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import urllib.error
+import urllib.request
+from dataclasses import asdict, dataclass
+from pathlib import Path
+
+
+@dataclass
+class Account:
+    server: str
+    user: str
+    secret: str
+    friend_code: str = ""
+    name: str = ""
+
+
+class AccountStore:
+    def __init__(self, directory: Path):
+        self.path = Path(directory) / "multiplayer_account.json"
+
+    def load(self) -> Account | None:
+        try:
+            data = json.loads(self.path.read_text(encoding="utf-8"))
+            return Account(**{k: str(data[k]) for k in ("server", "user", "secret")},
+                           friend_code=str(data.get("friend_code", "")), name=str(data.get("name", "")))
+        except (OSError, ValueError, KeyError, TypeError):
+            return None
+
+    def save(self, account: Account) -> None:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = self.path.with_suffix(".tmp")
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(asdict(account), f)
+        os.replace(tmp, self.path)
+        try:
+            os.chmod(self.path, 0o600)
+        except OSError:
+            pass
+
+    def delete(self) -> None:
+        try:
+            self.path.unlink()
+        except OSError:
+            pass
+
+
+class RegisterError(Exception):
+    pass
+
+
+def register(http_base: str, name: str, pet: str, skin: str, key: str | None = None, timeout: float = 8.0) -> dict:
+    """Create an account on the server. Blocking: call it from a worker thread."""
+    body = {"name": name, "pet": pet, "skin": skin}
+    if key:
+        body["key"] = key
+    req = urllib.request.Request(http_base + "/v1/register", data=json.dumps(body).encode(), method="POST",
+                                 headers={"Content-Type": "application/json", "User-Agent": "TigerPet"})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout, context=_ssl_context()) as r:
+            return json.loads(r.read())
+    except urllib.error.HTTPError as exc:
+        try:
+            detail = json.loads(exc.read()).get("detail", "")
+        except (ValueError, OSError):
+            detail = ""
+        raise RegisterError(detail or f"the server answered {exc.code}") from None
+    except (urllib.error.URLError, OSError, ValueError) as exc:
+        raise RegisterError(f"could not reach the server ({getattr(exc, 'reason', exc)})") from None
+
+
+def _ssl_context():
+    import ssl
+    try:
+        import certifi
+        return ssl.create_default_context(cafile=certifi.where())
+    except ImportError:
+        return ssl.create_default_context()
