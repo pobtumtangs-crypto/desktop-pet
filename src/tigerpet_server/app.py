@@ -72,10 +72,14 @@ def create_app(cfg: ServerConfig | None = None, db: Database | None = None) -> F
         except ValueError:
             raise HTTPException(400, "expected a JSON object") from None
         if cfg.registration_key:
+            # a private server: either its key, or (a playdate) the code of a room anyone with the code may join
+            if hub.auth_fail.blocked(ip):
+                raise HTTPException(429, "too many wrong codes from this address; try again later")
             given = str(data.get("key", ""))
-            if not hmac.compare_digest(given.encode(), cfg.registration_key.encode()):
+            key_ok = bool(given) and hmac.compare_digest(given.encode(), cfg.registration_key.encode())
+            if not key_ok and hub.room_by_code(data.get("code")) is None:
                 hub.auth_fail.hit(ip)
-                raise HTTPException(403, "this server needs an invitation key")
+                raise HTTPException(403, "this playdate needs its code")
         if db.user_count() >= cfg.max_users:
             raise HTTPException(503, "this server is full")
         try:

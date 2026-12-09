@@ -11,14 +11,18 @@ class UrlError(ValueError):
     pass
 
 
+CGNAT = ipaddress.ip_network("100.64.0.0/10")     # Tailscale and other private overlays
+
+
 def _is_private_host(host: str) -> bool:
+    """This computer, a home/office network, or a private overlay like Tailscale."""
     if host in ("localhost",) or host.endswith(".local"):
         return True
     try:
         ip = ipaddress.ip_address(host)
     except ValueError:
-        return False
-    return ip.is_loopback or ip.is_private
+        return "." not in host.rstrip(".")      # a bare computer name ("mia-laptop") only resolves locally
+    return ip.is_loopback or ip.is_private or (ip.version == 4 and ip in CGNAT)
 
 
 def normalise(url: str, allow_insecure: bool = False) -> tuple[str, str, bool]:

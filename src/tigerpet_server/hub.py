@@ -588,6 +588,15 @@ class Hub:
         room = self._create_room(conn.uid, "room", msg.get("name"), msg.get("access", "friends"))
         self._send_room_state(room)
 
+    def room_by_code(self, code) -> Room | None:
+        """An open room anyone with its code may join (used to sign up to a playdate), or None."""
+        if not isinstance(code, str) or len(code) > 16:
+            return None
+        room = self.rooms.get(self.codes.get(code.strip().upper(), ""))
+        if room is None or room.kind != "room" or room.access != "code":
+            return None
+        return room
+
     def h_room_join(self, conn, msg):
         room = self.rooms.get(self.codes.get(msg["code"], ""))
         if self.join_fail.blocked(conn.ip):
