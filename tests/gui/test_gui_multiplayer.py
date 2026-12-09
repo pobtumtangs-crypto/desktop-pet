@@ -138,11 +138,11 @@ def test_two_apps_see_each_others_pets_with_correct_mapping(live, make_online_ap
     assert a.mp.stage.windowFlags() & Qt.WindowType.WindowTransparentForInput
     assert a.mp.stage.height() <= 96 * a.unit + 1
     assert a.mp.stage.geometry().bottom() + 1 == a.pet.world.screens[0].bottom
-    # the remote pet is drawn at the right fraction of the stage
-    labels = [i for i in a.mp.stage.items if i.label == "Ben"]
-    assert labels, ([i.label for i in a.mp.stage.items], a.mp.state.room, a.mp.state.emotes)
-    centre = labels[0].label_x / a.mp.stage.width() * 600.0
-    assert centre == pytest.approx(expected, abs=4.0)
+    # the remote pet is drawn at the right fraction of the stage (a newcomer first slides in behind its portal)
+    def drawn_x():
+        found = [i for i in a.mp.stage.items if i.label == "Ben"]
+        return found[0].label_x / a.mp.stage.width() * 600.0 if found else -1.0
+    assert wait_for(lambda: abs(drawn_x() - expected) < 4.0, 5000), (drawn_x(), expected)
 
 
 def test_pets_follow_each_other_across_different_display_sizes(live, make_online_app):
