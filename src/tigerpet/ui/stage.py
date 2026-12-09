@@ -1,6 +1,6 @@
 """The stage: one transparent, click-through strip along the bottom of the screen.
 
-Remote pets, game props, portals and name labels are drawn here as ordinary local
+Remote pets, activity props, portals and name labels are drawn here as ordinary local
 sprites. Nothing on this window is a picture of anyone's desktop, and it never takes
 input: the other players' pets cannot click, type or move anything on this computer.
 

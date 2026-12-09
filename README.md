@@ -57,9 +57,8 @@ environment runs one already.
 
 Turn it on under right-click → **Online…** and your pet can meet friends' pets:
 friend codes and requests, private rooms of up to eight, visits to each other's
-desktops through a pixel-art portal, six minigames (tag, race, football,
-hide-and-seek, tug of war, treasure hunt) that you can steer or let your pet play
-by itself, shared Pomodoro / movie / group activities, emotes, short messages
+desktops through a pixel-art portal, pets that cuddle, nuzzle and play with each
+other on their own, shared Pomodoro / movie / group activities, emotes, short messages
 and gifts. It is **off by default**; the pet works fully offline without it, and
 only the pet's position, animation and name ever leave your computer, never
 screenshots, files, keystrokes or raw mouse input.

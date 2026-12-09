@@ -29,7 +29,7 @@ a = Analysis(
     + collect_data_files("certifi"),
     # websockets loads its submodules lazily, so list them; the server stack is never bundled
     hiddenimports=["tigerpet.platforms.windows", "tigerpet.platforms.macos", "tigerpet.platforms.linux",
-                   "tigerpet.mp", "tigerpet.ui.mp_window", "tigerpet.ui.game_panel"]
+                   "tigerpet.mp", "tigerpet.ui.mp_window"]
     + collect_submodules("websockets.asyncio") + collect_submodules("websockets.extensions"),
     excludes=EXCLUDES,
     noarchive=False,

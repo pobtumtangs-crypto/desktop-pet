@@ -16,7 +16,7 @@ import json
 import re
 from typing import Any, Callable
 
-PROTOCOL_VERSION = 1
+PROTOCOL_VERSION = 2              # 2: minigames removed, playdates
 
 # ----------------------------------------------------------------- limits
 MAX_MESSAGE_BYTES = 4096            # one JSON message, either direction (server snapshots excepted)
@@ -48,13 +48,12 @@ ANIMATIONS = (
     "play", "eat", "scratch", "yawn", "love", "confused", "alert", "think", "jump", "fall",
     "land", "drag", "annoyed", "stretch",
     # multiplayer additions
-    "wave", "cuddle", "headbump", "groom", "dance", "playfight", "kick", "pull", "carry",
+    "wave", "cuddle", "headbump", "groom", "dance", "playfight",
     "portal_in", "portal_out", "celebrate",
 )
 ACTIVITY_KINDS = ("pomodoro", "movie", "group_sleep", "group_dance", "celebrate", "photo",
                   "toy")
-GAME_KINDS = ("tag", "race", "football", "hide_seek", "tug", "treasure")
-INPUT_KINDS = ("jump", "kick", "pull", "hide", "seek", "collect", "move", "toy")
+INPUT_KINDS = ("toy",)             # batting the shared toy is the only input left
 
 FRIEND_LEVELS = ("Stranger", "Acquaintance", "Friend", "Close friend", "Best friend")
 
@@ -180,12 +179,10 @@ CLIENT_SCHEMAS: dict[str, dict[str, tuple[Check, bool]]] = {
     "say": {"to": (uid, True), "text": (text(MAX_TEXT, 1), True)},
     "gift": {"to": (uid, True), "item": (one_of(*GIFT_ITEMS), True)},
     "activity": {"op": (one_of("start", "cancel"), True),
-                 "kind": (one_of(*ACTIVITY_KINDS, *GAME_KINDS), False),   # required for "start"
-                 "minutes": (integer(1, 60), False),
-                 "teams": (boolean, False)},
+                 "kind": (one_of(*ACTIVITY_KINDS), False),   # required for "start"
+                 "minutes": (integer(1, 60), False)},
     "input": {"k": (one_of(*INPUT_KINDS), True), "x": (number(-50, 700), False),
               "y": (number(-5, 400), False), "n": (integer(0, 64), False)},
-    "auto": {"on": (boolean, True)},
     "delete_account": {"confirm": (one_of("DELETE"), True)},
 }
 

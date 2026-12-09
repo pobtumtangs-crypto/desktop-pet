@@ -579,59 +579,6 @@
         12
       ]
     },
-    "kick": {
-      "frames": [
-        "kick/00.png",
-        "kick/01.png",
-        "kick/02.png",
-        "kick/03.png"
-      ],
-      "durations_ms": [
-        160,
-        130,
-        130,
-        220
-      ],
-      "loop": false,
-      "emote_anchor": [
-        17,
-        12
-      ]
-    },
-    "pull": {
-      "frames": [
-        "pull/00.png",
-        "pull/01.png"
-      ],
-      "durations_ms": [
-        200,
-        200
-      ],
-      "loop": true,
-      "emote_anchor": [
-        17,
-        12
-      ]
-    },
-    "carry": {
-      "frames": [
-        "carry/00.png",
-        "carry/01.png",
-        "carry/02.png",
-        "carry/03.png"
-      ],
-      "durations_ms": [
-        170,
-        170,
-        170,
-        170
-      ],
-      "loop": true,
-      "emote_anchor": [
-        17,
-        12
-      ]
-    },
     "portal_in": {
       "frames": [
         "portal_in/00.png",

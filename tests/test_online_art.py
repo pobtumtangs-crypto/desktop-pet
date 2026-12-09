@@ -11,10 +11,10 @@ from tigerpet.skin import available_skins, load_manifest, skin_dir_for
 from tigerpet_net.protocol import ANIMATIONS
 
 WORLD = Path(__file__).resolve().parents[1] / "src" / "tigerpet" / "assets" / "world"
-ONLINE_ONLY = ("wave", "cuddle", "headbump", "groom", "dance", "playfight", "kick", "pull", "carry",
+ONLINE_ONLY = ("wave", "cuddle", "headbump", "groom", "dance", "playfight",
                "portal_in", "portal_out", "celebrate")
-PROPS = ("ball", "rope", "fish", "gift_box", "chest", "portal_0", "heart", "star", "note", "bush", "box",
-         "barrel", "hurdle", "goal", "flag", "yarn", "flower", "marker")
+PROPS = ("fish", "gift_box", "portal_0", "heart", "star", "note", "yarn", "flower")
+GAME_ONLY = ("ball", "rope", "chest", "bush", "box", "barrel", "hurdle", "goal", "flag", "marker")
 
 
 @pytest.mark.parametrize("skin_id", [s for s, _ in available_skins()])
@@ -56,6 +56,15 @@ def test_portal_has_six_frames_that_differ():
 def test_outline_colour_is_shared_between_animals_and_world_props():
     outline = (40, 36, 44, 255)
     tiger = Image.open(sorted(skin_dir_for("white_tiger").glob("idle/*.png"))[0]).convert("RGBA")
-    box = Image.open(WORLD / "box.png").convert("RGBA")
+    gift = Image.open(WORLD / "gift_box.png").convert("RGBA")
     colours = lambda im: {c for _, c in im.getcolors(maxcolors=1000)}  # noqa: E731
-    assert outline in colours(tiger) and outline in colours(box)
+    assert outline in colours(tiger) and outline in colours(gift)
+
+
+def test_minigame_art_is_gone():
+    for name in GAME_ONLY:
+        assert not (WORLD / f"{name}.png").exists(), name
+    for skin_id, _ in available_skins():
+        anims = load_manifest(skin_dir_for(skin_id)).animations
+        for name in ("kick", "pull", "carry"):
+            assert name not in anims, (skin_id, name)

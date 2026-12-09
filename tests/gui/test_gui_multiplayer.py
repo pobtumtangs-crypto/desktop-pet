@@ -114,8 +114,8 @@ def test_online_is_opt_in_and_window_opens_with_tabs_locked(make_online_app):
     win = app.mp.window
     pump(100)
     assert win.isVisible()
-    assert [win.tabs.tabText(i) for i in range(win.tabs.count())] == ["Friends", "Rooms", "Activities", "Games", "Settings"]
-    assert not any(win.tabs.isTabEnabled(i) for i in range(4)) and win.tabs.isTabEnabled(4)
+    assert [win.tabs.tabText(i) for i in range(win.tabs.count())] == ["Friends", "Rooms", "Activities", "Settings"]
+    assert not any(win.tabs.isTabEnabled(i) for i in range(3)) and win.tabs.isTabEnabled(3)
     assert "off" in win.banner.text().lower()
     assert app.mp.status == "off" and app.mp.client is None
     win.close()
@@ -196,31 +196,14 @@ def test_visitors_can_be_removed_by_the_host(live, make_online_app):
     assert not b.pet.puppet and ua
 
 
-def test_a_game_scripts_both_pets_then_gives_control_back(live, make_online_app):
+def test_a_group_dance_scripts_both_pets_then_gives_control_back(live, make_online_app):
     a, b = together(live, make_online_app)
-    a.mp.send({"t": "activity", "op": "start", "kind": "tug"})
-    assert wait_for(lambda: a.mp.panel is not None and a.mp.panel.isVisible() and b.mp.panel is not None, 6000)
+    a.mp.send({"t": "activity", "op": "start", "kind": "group_dance"})
     assert wait_for(lambda: a.pet.puppet and b.pet.puppet, 6000)
-    assert a.pet.animator.name in ("walk", "idle", "pull")
-    # manual play through the panel: pulls move the marker
-    wait_for(lambda: a.mp.state.game.get("ph") == "play", 8000)
-    for _ in range(6):
-        a.mp.panel.ctl.send({"t": "input", "k": "pull"})
-        pump(170)
-    assert wait_for(lambda: abs(a.mp.state.game.get("r", 0)) > 0.0, 3000)
+    assert wait_for(lambda: a.pet.animator.name == "dance", 8000)
+    assert getattr(a.mp, "panel", None) is None                          # no game panel any more
     a.mp.send({"t": "activity", "op": "cancel"})
     assert wait_for(lambda: not a.pet.puppet and not b.pet.puppet, 6000)
-    assert wait_for(lambda: a.mp.panel.hide_timer.isActive(), 3000)      # results shown, then the panel closes
-
-
-def test_automatic_play_sends_inputs_without_the_player(live, make_online_app):
-    a, b = together(live, make_online_app)
-    a.apply_settings(replace(a.settings, mp_auto_play=True))
-    b.apply_settings(replace(b.settings, mp_auto_play=True))
-    a.mp.send({"t": "activity", "op": "start", "kind": "race"})
-    assert wait_for(lambda: a.mp.state.game.get("ph") == "play", 10000)
-    assert wait_for(lambda: a.mp.state.game.get("pos") and max(a.mp.state.game["pos"].values()) > 150, 15000)
-    a.mp.send({"t": "activity", "op": "cancel"})
 
 
 def test_quiet_activity_calms_the_pet_and_group_photo_uses_sprites(live, make_online_app, tmp_path, monkeypatch):

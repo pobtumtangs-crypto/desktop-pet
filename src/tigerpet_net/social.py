@@ -8,7 +8,7 @@ thing. Choices use weighted randomness from the room's seeded generator, so a
 room's behaviour is reproducible in tests. Rules:
 
 * both pets must have "social interactions" switched on (the opt-out);
-* only calm pets are drawn in (not asleep, being dragged, jumping, in a game);
+* only calm pets are drawn in (not asleep, being dragged, jumping, in an activity);
 * per-room, per-pair and per-pet cooldowns keep it from becoming distracting;
 * friendship level unlocks the closer behaviours (see friendship.UNLOCK_LEVEL);
 * the meeting spot is chosen away from the other pets so scenes do not overlap.
@@ -21,7 +21,7 @@ import random
 from typing import Callable
 
 from tigerpet_net.friendship import allowed
-from tigerpet_net.games import EDGE, clamp
+from tigerpet_net.motion import EDGE, clamp
 from tigerpet_net.protocol import ROOM_W
 
 WALK = 44.0

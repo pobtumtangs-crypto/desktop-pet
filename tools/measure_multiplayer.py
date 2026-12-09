@@ -13,7 +13,7 @@ bots over real WebSocket connections on this machine. For each scenario it repor
 link, not a real WAN: loopback is otherwise ~0 ms).
 
 The client scenario runs the real desktop app in this process, joins a room full of bots and
-reports the app's own CPU and memory offline, online and in a game.
+reports the app's own CPU and memory offline, online and in a group activity.
 
     python tools/measure_multiplayer.py [--seconds 20] [--json docs/mp_perf_results.json] [--skip-client]
 
@@ -42,7 +42,7 @@ import psutil
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from tigerpet_net.protocol import dumps  # noqa: E402
+from tigerpet_net.protocol import PROTOCOL_VERSION, dumps  # noqa: E402
 
 
 def free_port() -> int:
@@ -103,7 +103,7 @@ class Bot:
     async def connect(self) -> None:
         import websockets
         self.ws = await websockets.connect(self.url, max_size=65536, ping_interval=None)
-        await self.send({"t": "auth", "user": self.uid, "secret": self.acct["secret"], "v": 1, "client": "perf"})
+        await self.send({"t": "auth", "user": self.uid, "secret": self.acct["secret"], "v": PROTOCOL_VERSION, "client": "perf"})
         asyncio.create_task(self._reader())
         for _ in range(100):
             if getattr(self, "welcomed", False):
@@ -285,8 +285,8 @@ def client_scenarios(base: str, seconds: float, bots_n: int = 7) -> dict:
     if members < bots_n + 1:
         raise SystemExit(f"expected {bots_n + 1} pets in the room, found {members}")
     out.append(sample(f"in a room with {bots_n} other pets", seconds))
-    ctl.send({"t": "activity", "op": "start", "kind": "tag"})
-    out.append(sample("playing tag (8 players)", seconds))
+    ctl.send({"t": "activity", "op": "start", "kind": "group_dance"})
+    out.append(sample("group dance (8 pets)", seconds))
     info = ctl.status_info()
     for _ in range(3):
         ctl.send({"t": "activity", "op": "cancel"})
@@ -336,8 +336,8 @@ def main() -> int:
     with tempfile.TemporaryDirectory() as tmp:
         server, base = start_server(tmp, port)
         try:
-            plan = [(1, 8, None, 0, 0), (1, 8, "tag", 0, 0), (1, 8, None, 40, 20),
-                    (10, 8, None, 0, 0), (10, 8, "tag", 0, 0), (args.max_rooms, 8, None, 0, 0)]
+            plan = [(1, 8, None, 0, 0), (1, 8, "group_dance", 0, 0), (1, 8, None, 40, 20),
+                    (10, 8, None, 0, 0), (10, 8, "group_dance", 0, 0), (args.max_rooms, 8, None, 0, 0)]
             if args.only_client and args.json and Path(args.json).exists():
                 results = json.loads(Path(args.json).read_text())
                 plan = []

@@ -1,4 +1,4 @@
-"""Shared, non-competitive activities, plus registration of the minigames.
+"""Shared, non-competitive activities.
 
 Pomodoro and movie mode do not move anybody: they publish a shared timer and
 every client switches its own pet to calm behaviour. Group sleep, dance and
@@ -10,8 +10,7 @@ from __future__ import annotations
 
 import math
 
-from tigerpet_net import games  # noqa: F401  (registers the six minigames)
-from tigerpet_net.games import EDGE, Body, clamp
+from tigerpet_net.motion import EDGE, Body, clamp
 from tigerpet_net.protocol import ROOM_W
 from tigerpet_net.sim import Activity, register
 

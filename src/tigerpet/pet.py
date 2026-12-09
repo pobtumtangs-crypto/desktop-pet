@@ -44,7 +44,7 @@ AIR_STATES = {"jump", "fall"}
 # Animations added for online play fall back to the nearest classic one until a skin draws them.
 FALLBACK_ANIMATION = {
     "wave": "happy", "cuddle": "love", "headbump": "happy", "groom": "scratch", "dance": "happy",
-    "playfight": "pounce", "kick": "pounce", "pull": "walk", "carry": "walk", "portal_in": "land",
+    "playfight": "pounce", "portal_in": "land",
     "portal_out": "jump", "celebrate": "happy",
 }
 

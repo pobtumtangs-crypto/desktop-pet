@@ -1,14 +1,14 @@
 """Online play, glued to the desktop pet.
 
 ``MultiplayerController`` owns the network client, the client-side state, the stage that
-shows other pets, and the windows for friends, rooms and games. It is created with the app
+shows other pets, and the windows for friends, rooms and activities. It is created with the app
 but *does nothing* until the player opts in and connects: no timers run, no sockets open and
 no module from the server stack is imported while offline.
 
 Rules this module keeps:
 
 * the only things sent are the pet's name, skin, position in room coordinates, facing,
-  animation word and activity word, plus explicit player actions (emotes, invites, game inputs);
+  animation word and activity word, plus explicit player actions (emotes, invites, toy inputs);
 * remote pets are drawn as local sprites; they cannot move, click or type on this computer;
 * any network failure drops back to the normal offline pet without touching it.
 """
@@ -34,8 +34,7 @@ from tigerpet.pet import CANVAS_TOP, FALLBACK_ANIMATION
 from tigerpet.skin import DEFAULT_SKIN, SkinError, load_manifest, skin_dir_for
 from tigerpet.ui.stage import Item, StageWindow
 from tigerpet.ui.world_art import WorldArt
-from tigerpet_net import autoplay
-from tigerpet_net.protocol import ANIMATIONS, GAME_KINDS, ROOM_W
+from tigerpet_net.protocol import ANIMATIONS, ROOM_W
 
 STAGE_SPRITE_ROWS = 96            # stage height in sprite pixels
 SEND_EVERY = 0.1                  # own pet state: 10 Hz while in a room
@@ -82,7 +81,6 @@ class MultiplayerController:
         self.detail = ""
         self.stage: StageWindow | None = None
         self.window = None
-        self.panel = None
         self.art: WorldArt | None = None
         self.listeners: list = []        # callables(event_name, payload) for the windows
         self.toasts: deque = deque(maxlen=30)
@@ -93,7 +91,6 @@ class MultiplayerController:
         self.rng = random.Random()
         self._memory: dict = {}
         self._last_send = 0.0
-        self._last_auto = 0.0
         self._known_members: set[str] = set()
         self._photo_done = False
         self.frames = 0
@@ -235,7 +232,7 @@ class MultiplayerController:
 
     def shutdown(self) -> None:
         self.disconnect()
-        for w in (self.stage, self.panel, self.window):
+        for w in (self.stage, self.window):
             if w is not None:
                 w.close()
 
@@ -394,10 +391,6 @@ class MultiplayerController:
                     self.portals.append(Portal("out", last.x, now, uid))
                 self.remotes.pop(uid, None)
             self._known_members = set(ids)
-        mine = next((m for m in room["members"] if m["id"] == me), None)
-        if mine is not None and mine.get("auto") != self.settings.mp_auto_play and "auto_synced" not in self._memory:
-            self._memory["auto_synced"] = True
-            self.send({"t": "auto", "on": self.settings.mp_auto_play})
         if not self.frame_timer.isActive():
             self.frame_timer.start()
         self.frame()
@@ -432,8 +425,6 @@ class MultiplayerController:
         if app.pet.puppet:
             app.pet.release_puppet(app.now())
         app.pet.quiet = False
-        if self.panel is not None:
-            self.panel.hide()
         if was_away:
             app.set_away(False)
             pet = app.pet
@@ -463,14 +454,7 @@ class MultiplayerController:
             hit = self.skins[skin_id] = (manifest, SpriteBank(manifest))
         return hit
 
-    def lane_offset(self, uid: str) -> float:
-        """Racers share one track, so each gets its own lane: a small client-side lift, drawing only."""
-        if (self.state.activity or {}).get("kind") != "race":
-            return 0.0
-        ids = sorted(m["id"] for m in (self.state.room or {}).get("members", []))
-        return 3.0 * ids.index(uid) if uid in ids else 0.0
 
-    # ------------------------------------------------------------ own pose
     def _screen(self):
         pet = self.app.pet
         return pet.world.screen_at(pet.body.x, pet.body.y - 1)
@@ -508,7 +492,6 @@ class MultiplayerController:
             if now - self._last_send >= SEND_EVERY and not self._locked():
                 self._last_send = now
                 self.send(self.own_pose())
-            self._autoplay(now, me, poses)
             self._photo_check()
         self._render_stage(app, now, me, poses)
         fast = any(u != me for u in poses) or bool(self.portals) or self._locked()
@@ -532,7 +515,7 @@ class MultiplayerController:
             pose = poses[me]
             screen = self._screen()
             x = x_to_screen(pose.x, screen.left, screen.w)
-            pet.set_puppet(x, height_to_screen(pose.y + self.lane_offset(me), max(app.unit, 0.01)), pose.d,
+            pet.set_puppet(x, height_to_screen(pose.y, max(app.unit, 0.01)), pose.d,
                            pose.a, app.now())
             app._kick()
         elif pet.puppet:
@@ -644,7 +627,7 @@ class MultiplayerController:
         mirrored = (pose.d > 0) == (manifest.facing == "left")
         img = bank.compose(anim_name, idx, mirrored, [])
         left = x_px(pose.x) - 16 * unit
-        top = floor_px(pose.y + self.lane_offset(uid)) - (CANVAS_TOP + manifest.anchor[1]) * unit
+        top = floor_px(pose.y) - (CANVAS_TOP + manifest.anchor[1]) * unit
         label = "" if ghost else self.state.pet_name_of(uid)
         out = [Item(img, left, top, alpha, label, left + 16 * unit, top + (CANVAS_TOP + 2) * unit,
                     sprite_scale=scale_k)]
@@ -665,30 +648,10 @@ class MultiplayerController:
         out = []
         if not kind:
             return out
-        if kind in ("football", "toy") and "ball" in g:
+        if kind == "toy" and "ball" in g:
             bx, by = g["ball"]
-            out.append((art.get("ball" if kind == "football" else "yarn"), bx, by))
-        if kind == "football":
-            goal = art.get("goal")
-            out.append((goal, 12.0, 0.0))
-            out.append((goal.mirrored(True, False), ROOM_W - 12.0, 0.0))
-        elif kind == "race":
-            for h in info.get("hurdles", []):
-                out.append((art.get("hurdle"), h, 0.0))
-            out.append((art.get("flag"), info.get("finish", 560.0), 0.0))
-        elif kind == "tug":
-            r = g.get("r", 0.0)
-            centre = ROOM_W / 2 + r * 140.0
-            out.append(("tile", art.get("rope"), centre - 120.0, centre + 120.0, 6.0))
-            out.append((art.get("marker"), centre, 6.0))
-        elif kind == "treasure":
-            for x in g.get("chests", []):
-                out.append((art.get("chest"), x, 0.0))
-        elif kind == "hide_seek":
-            kinds = info.get("kinds", [])
-            for i, x in enumerate(info.get("spots", [])):
-                out.append((art.get(kinds[i] if i < len(kinds) else "bush"), x, 0.0))
-        elif kind == "group_dance":
+            out.append((art.get("yarn"), bx, by))
+        if kind == "group_dance":
             members = [m for m in (self.state.room or {}).get("members", [])]
             for i, m in enumerate(members[:4]):
                 pose = self._last_pose(m["id"])
@@ -703,38 +666,13 @@ class MultiplayerController:
     # ---------------------------------------------------------- activities
     def _activity_started(self, payload: dict) -> None:
         kind = payload["kind"]
-        self._memory.pop("auto_mem", None)
         self._photo_done = False
-        if kind in GAME_KINDS:
-            from tigerpet.ui.game_panel import GamePanel
-            if self.panel is None:
-                self.panel = GamePanel(self)
-            self.panel.begin(payload)
-            self.panel.show()
         self.toast(f"{payload.get('info', {}).get('title', kind.replace('_', ' ').title())} started")
 
     def _activity_ended(self, payload: dict) -> None:
-        if self.panel is not None:
-            self.panel.finish(payload)
         self.app.pet.quiet = False
         if payload.get("result", {}).get("cancelled"):
             self.toast("The activity was cancelled")
-
-    def _autoplay(self, now: float, me: str, poses: dict) -> None:
-        act = self.state.activity
-        if not act or act["kind"] not in GAME_KINDS or now - self._last_auto < 0.15:
-            return
-        mine = next((m for m in (self.state.room or {}).get("members", []) if m["id"] == me), None)
-        if not (self.settings.mp_auto_play or (mine and mine.get("auto"))):
-            return
-        self._last_auto = now
-        positions = {u: (p.x, p.y) for u, p in poses.items()}
-        for inp in autoplay.decide(act["kind"], me, self.state.game, act.get("info", {}), positions,
-                                   self._memory.setdefault("auto_mem", {}), self.rng):
-            self.send({"t": "input", **inp})
-
-    def set_auto_play(self, on: bool) -> None:
-        self.send({"t": "auto", "on": on})
 
     def _photo_check(self) -> None:
         g = self.state.game or {}
@@ -793,8 +731,6 @@ class MultiplayerController:
             self.send({"t": "profile", "name": new.name, "pet": new.name, "skin": new.skin})
         if (old.mp_invites, old.mp_visits, old.mp_social) != (new.mp_invites, new.mp_visits, new.mp_social):
             self.send({"t": "settings", "invites": new.mp_invites, "visits": new.mp_visits, "social": new.mp_social})
-        if old.mp_auto_play != new.mp_auto_play and self.state.in_room:
-            self.set_auto_play(new.mp_auto_play)
 
     def return_home(self) -> None:
         """End a visit (as the guest) or send visitors home (as the host)."""

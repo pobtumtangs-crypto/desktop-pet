@@ -15,6 +15,7 @@ import websockets
 from tigerpet_server.app import create_app
 from tigerpet_server.config import ServerConfig
 from tigerpet_server.db import Database
+from tigerpet_net.protocol import PROTOCOL_VERSION
 
 
 class LiveServer:
@@ -72,7 +73,7 @@ class TestClient:
         self._reader: asyncio.Task | None = None
         self.auto_pong = True
 
-    async def connect(self, secret: str | None = None, v: int = 1) -> dict:
+    async def connect(self, secret: str | None = None, v: int = PROTOCOL_VERSION) -> dict:
         self.ws = await websockets.connect(self.server.ws, max_size=65536)
         await self.ws.send(json.dumps({"t": "auth", "user": self.id, "secret": secret or self.account["secret"],
                                        "v": v, "client": "test"}))

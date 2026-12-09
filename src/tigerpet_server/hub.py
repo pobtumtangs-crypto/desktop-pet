@@ -17,7 +17,7 @@ import time
 from collections import deque
 from dataclasses import dataclass, field
 
-from tigerpet_net import activities as _activities  # noqa: F401  (registers the games)
+from tigerpet_net import activities as _activities  # noqa: F401  (registers the shared activities)
 from tigerpet_net import sim
 from tigerpet_net.friendship import level_for
 from tigerpet_net.protocol import (ANIMATIONS, CODE_ALPHABET, MAX_ROOM_PLAYERS, PET_SPEED_MAX, PROTOCOL_VERSION,
@@ -30,8 +30,7 @@ from tigerpet_server.ratelimit import DEFAULT_LIMIT, LIMITS, Bucket, SlidingWind
 
 log = logging.getLogger("tigerpet.server")
 
-MIN_PLAYERS = {"tag": 2, "race": 2, "football": 2, "hide_seek": 2, "tug": 2, "treasure": 1,
-               "group_sleep": 2, "group_dance": 2}
+MIN_PLAYERS = {"group_sleep": 2, "group_dance": 2}
 ANIM_SET = frozenset(ANIMATIONS)
 
 
@@ -51,13 +50,12 @@ class Member:
     connected: bool = True
     lost_at: float = 0.0
     locked: bool = False
-    auto: bool = False
     joined: float = 0.0
     dirty: bool = True
 
     def public(self, room: "Room") -> dict:
         return {"id": self.uid, "name": self.name, "pet": self.pet, "skin": self.skin,
-                "connected": self.connected, "auto": self.auto,
+                "connected": self.connected,
                 "role": "host" if room.host == self.uid else ("visitor" if room.kind == "visit" else "member")}
 
 
@@ -151,7 +149,7 @@ class Hub:
             "room_transfer": self.h_room_transfer, "room_settings": self.h_room_settings,
             "invite": self.h_invite, "visit_invite": self.h_visit_invite, "visit_request": self.h_visit_request,
             "invite_reply": self.h_invite_reply, "pet": self.h_pet, "emote": self.h_emote, "say": self.h_say,
-            "gift": self.h_gift, "activity": self.h_activity, "input": self.h_input, "auto": self.h_auto,
+            "gift": self.h_gift, "activity": self.h_activity, "input": self.h_input,
             "delete_account": self.h_delete_account,
         }
 
@@ -817,7 +815,7 @@ class Hub:
         members = [m.uid for m in room.members.values() if m.connected]
         if len(members) < MIN_PLAYERS.get(kind, 1):
             raise ProtocolError("not_enough_players", f"{kind} needs {MIN_PLAYERS.get(kind, 1)}")
-        params = {k: msg[k] for k in ("minutes", "teams") if k in msg}
+        params = {k: msg[k] for k in ("minutes",) if k in msg}
         try:
             starts = {uid: room.members[uid].x for uid in members}
             room.activity = sim.create(kind, members, room.rng, starts=starts, **params)
@@ -840,12 +838,6 @@ class Hub:
             return
         extra = {k: v for k, v in msg.items() if k in ("x", "y", "n")}
         room.activity.input(conn.uid, msg["k"], extra)
-
-    def h_auto(self, conn, msg):
-        member = self._member_of(conn.uid)
-        if member:
-            member.auto = msg["on"]
-            self._send_room_state(self._room_of(conn.uid))
 
     # =============================================================== account
     async def h_delete_account(self, conn, msg):

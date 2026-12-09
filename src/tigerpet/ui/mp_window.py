@@ -1,4 +1,4 @@
-"""The online window: Friends, Rooms, Activities, Games and Settings tabs.
+"""The online window: Friends, Rooms, Activities and Settings tabs.
 
 Online play is opt-in. While it is off (or the server is unreachable) every tab except
 Settings is disabled and the pet carries on exactly as before. The Disconnect button is
@@ -18,12 +18,6 @@ from tigerpet.config import MP_INVITES, MP_VISITS
 from tigerpet_net.friendship import level_name
 from tigerpet_net.protocol import ACCESS_MODES, EMOTES, GIFT_ITEMS, MAX_TEXT
 
-GAMES = (("tag", "Tag", "One pet chases the others."),
-         ("race", "Race", "Run and jump the hurdles."),
-         ("football", "Football", "Two teams, one ball."),
-         ("hide_seek", "Hide and seek", "Hide, then be found."),
-         ("tug", "Tug of war", "Pull the rope your way."),
-         ("treasure", "Treasure hunt", "Dig together for chests."))
 ACTIVITIES = (("pomodoro", "Pomodoro together", True), ("movie", "Quiet movie mode", True),
               ("group_sleep", "Group nap", False), ("group_dance", "Group dance", False),
               ("celebrate", "Celebration", False), ("photo", "Group photo", False), ("toy", "Shared toy", False))
@@ -76,7 +70,6 @@ class MultiplayerWindow(QWidget):
         self._build_friends()
         self._build_rooms()
         self._build_activities()
-        self._build_games()
         self._build_settings()
         self.log_line = QLabel()
         self.log_line.setWordWrap(True)
@@ -353,28 +346,6 @@ class MultiplayerWindow(QWidget):
         if uid:
             self.ctl.send({"t": "gift", "to": uid, "item": self.gift_item.currentData()})
 
-    # -------------------------------------------------------------------- games
-    def _build_games(self) -> None:
-        w = QWidget()
-        lay = QVBoxLayout(w)
-        lay.addWidget(QLabel("Pick a game for everyone in your room. Games need two or more pets "
-                             "(the treasure hunt works with one)."))
-        self.game_buttons = []
-        for kind, title, blurb in GAMES:
-            b = QPushButton(f"{title} – {blurb}")
-            b.setStyleSheet("text-align: left; padding: 6px;")
-            b.clicked.connect(lambda _=False, k=kind: self.ctl.send({"t": "activity", "op": "start", "kind": k}))
-            lay.addWidget(b)
-            self.game_buttons.append(b)
-        self.auto_play = QCheckBox("Let my pet play automatically")
-        self.auto_play.toggled.connect(lambda on: self._apply(mp_auto_play=on))
-        lay.addWidget(self.auto_play)
-        stop = QPushButton("Stop the current game")
-        stop.clicked.connect(lambda: self.ctl.send({"t": "activity", "op": "cancel"}))
-        lay.addWidget(stop)
-        lay.addStretch(1)
-        self.tabs.addTab(w, "Games")
-
     # ----------------------------------------------------------------- settings
     def _build_settings(self) -> None:
         w = QWidget()
@@ -472,11 +443,11 @@ class MultiplayerWindow(QWidget):
         ctl, st, s = self.ctl, self.ctl.state, self.app.settings
         self._update_status()
         online = ctl.status == "online"
-        for i in range(4):
+        for i in range(3):
             self.tabs.setTabEnabled(i, online)
         if not s.mp_enabled:
             self.banner.setText("Online play is off. TigerPet works fully offline; turn it on in Settings when you want to play with friends.")
-            self.tabs.setCurrentIndex(4)
+            self.tabs.setCurrentIndex(3)
         elif ctl.status == "error":
             self.banner.setText(f"Could not connect: {ctl.detail}. Your pet keeps working offline.")
         elif ctl.status == "reconnecting":
@@ -484,7 +455,7 @@ class MultiplayerWindow(QWidget):
         else:
             self.banner.setText("")
         for widget, value in ((self.enable, s.mp_enabled), (self.insecure, s.mp_allow_insecure),
-                              (self.social, s.mp_social), (self.auto_play, s.mp_auto_play)):
+                              (self.social, s.mp_social)):
             widget.blockSignals(True)
             widget.setChecked(value)
             widget.blockSignals(False)
@@ -559,7 +530,7 @@ class MultiplayerWindow(QWidget):
                       (self.close_btn, is_host), (self.leave_btn, in_room and not is_host),
                       (self.home_btn, visit)):
             w.setEnabled(bool(on))
-        for b in self.activity_buttons + self.game_buttons:
+        for b in self.activity_buttons:
             b.setEnabled(in_room)
 
     def _fill_blocked(self, st) -> None:

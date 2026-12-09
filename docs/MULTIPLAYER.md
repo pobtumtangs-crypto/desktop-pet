@@ -35,7 +35,6 @@ behaviour as offline, and the server runs plain deterministic game logic.
 | **Friends** | friend code, requests (send, accept, decline), friends list with presence (online / in a room / offline) and **friendship level** (Stranger → Acquaintance → Friend → Close friend → Best friend, earned by playing together; no streaks, no decay, nothing to buy), remove, block, mute, eight emotes, short text messages (120 characters) between accepted friends, free gifts (fish, yarn, star, flower, gift box). |
 | **Rooms** | create or join private rooms (access: invite only, friends, or anyone with the code), host controls (remove a player, hand over host, close the room), invitations you can accept or reject, **desktop visits**: ask to visit a friend's desktop (they must approve); a pixel-art portal opens, your pet walks on their desktop and goes home through the portal when you leave. |
 | **Activities** | shared Pomodoro timer, quiet movie mode (pets sit still and watch), group sleep, group dance, group celebration, shared toy (a yarn ball everyone can bat), group photo (composed locally from sprites and saved to a `photos` folder; no screenshot is ever taken). |
-| **Games** | tag, racing, football, hide-and-seek, tug of war, treasure hunt. You can steer your pet from the panel or tick *Let my pet play automatically* and just watch. |
 | **Settings** | on/off, server, friendly greetings between pets (opt-out), who can invite you (friends / nobody), who can ask to visit (ask / nobody), blocked and muted people, **Delete my online account and data**. |
 
 While you are in a room, friends' pets walk along a thin transparent strip at
@@ -82,7 +81,7 @@ approval; blocked users are dropped), per-connection token-bucket limits per
 message type, per-IP limits on registration and failed sign-ins, a cap on
 connections and users, 12-hour session expiry, heartbeats, and a 30 s
 reconnect grace window. Positions are speed-limited and clamped on the server,
-and in minigames the server alone decides scores, positions and winners.
+and during shared activities and social scenes the server alone decides positions.
 
 Limitations you should know about:
 
@@ -116,8 +115,8 @@ by client and server). The first message must be `auth`; the server answers
 `welcome` and then sends `ping` every 10 s (reply `pong`; 30 s silence closes
 the connection). Room snapshots (`snap`) are broadcast at 10 Hz, from a 20 Hz
 server tick, as rows `[uid, x, y, facing, animation, activity, connected,
-locked]`; `locked` means the server is scripting that pet (it is in a minigame
-or a visit transition) and the client should just play back what it sees.
+locked]`; `locked` means the server is scripting that pet (it is in a shared activity,
+a social scene or a visit transition) and the client should just play back what it sees.
 Clients interpolate over ~150 ms. Close codes 4001–4010 name the reason
 (for example failed sign-in 4003 and signed in from another place 4004; see
 `hub.py`), 1008 is a protocol violation.

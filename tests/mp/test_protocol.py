@@ -90,3 +90,23 @@ def test_clean_name():
     assert clean_name("  Mochi \n the   Tiger ") == "Mochi the Tiger"
     assert clean_name("x" * 99) == "x" * 24
     assert clean_name(None, "Tiger") == "Tiger" and clean_name("\x00\x01") == "Tiger"
+
+
+@pytest.mark.parametrize("msg", [
+    {"t": "activity", "op": "start", "kind": "tag"},
+    {"t": "activity", "op": "start", "kind": "race"},
+    {"t": "activity", "op": "start", "kind": "pomodoro", "teams": True},
+    {"t": "auto", "on": True},
+    {"t": "input", "k": "jump"},
+])
+def test_minigame_messages_are_gone(msg):
+    with pytest.raises(ProtocolError):
+        validate_client_message(msg)
+
+
+def test_shared_toy_input_still_accepted_and_protocol_bumped():
+    from tigerpet_net.protocol import PROTOCOL_VERSION
+    assert valid(t="input", k="toy", x=200)["k"] == "toy"
+    assert PROTOCOL_VERSION == 2
+    import tigerpet.net.client as client
+    assert client.PROTOCOL_VERSION == PROTOCOL_VERSION

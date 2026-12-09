@@ -1471,16 +1471,6 @@ SPECIES = [TIGER, BUNNY, FOX, WOLF, CAPYBARA]
 # above, so every animal waves, cuddles and dances in its own proportions.
 # ---------------------------------------------------------------------------
 
-GIFT_HAT = [  # a small gift box carried on the head (bow, ribbon, box)
-    ".y...y.",
-    "..yyy..",
-    "OOOyOOO",
-    "OeeyeeO",
-    "OeeyeeO",
-    "OOOOOOO",
-]
-
-
 def shrink(c: Canvas, k: float) -> Canvas:
     """Scale a pose about its feet (nearest neighbour) - the portal entry/exit squeeze."""
     out = Canvas(c.w, c.h)
@@ -1509,14 +1499,6 @@ def wave_frame(i: int) -> Canvas:
     return c
 
 
-def carry_frame(i: int) -> Canvas:
-    f = WALK[i]
-    c = side_frame(f["legs"], tail=f["tail"], body_dy=f["body_dy"])
-    top = c.bbox()[1]
-    c.paste(GIFT_HAT, 8, top - len(GIFT_HAT) + 2)
-    return c
-
-
 def headbump_frame(i: int) -> Canvas:
     legs = [(8, 0, True), (19, 0, True), (4, 0, False), (23, 0, False)]
     if i == 0:
@@ -1526,20 +1508,6 @@ def headbump_frame(i: int) -> Canvas:
     if i == 2:
         return side_frame(legs, "happy", "open", head_dx=-2, head_dy=1)
     return side_frame(legs, "happy", "smile", head_dx=-1, head_dy=0)
-
-
-def kick_frame(i: int) -> Canvas:
-    legs = [(8, 0, True), (19, 0, True), (4, 0, False)]
-    if i == 0:
-        return side_frame(legs + [(23, 0, False)], "open", "small")
-    c = side_frame(legs, "wide" if i < 3 else "happy", "small" if i == 1 else "open" if i == 2 else "smile")
-    if i == 1:       # wind up: the near hind leg swings back
-        limb(c, (23, 25), (29, 26))
-    elif i == 2:     # strike: the leg swings forward and up
-        limb(c, (21, 25), (12, 23))
-    else:            # follow through
-        limb(c, (22, 25), (17, 28))
-    return c
 
 
 # ---------------------------------------------------------------------------
@@ -1630,10 +1598,6 @@ def build_animations():
     A["playfight"] = ([crouch_frame("wide", "open", butt=1), crouch_frame("happy", "open", butt=2, wiggle=1),
                        leap_frame("happy", "open", dy=2), crouch_frame("wide", "open", butt=1, wiggle=1)],
                       [180, 150, 150, 180], True, side_anchor)
-    A["kick"] = ([kick_frame(i) for i in range(4)], [160, 130, 130, 220], False, side_anchor)
-    A["pull"] = ([crouch_frame("squint", "open", butt=2), crouch_frame("squint", "small", butt=1, wiggle=1)],
-                 [200, 200], True, side_anchor)
-    A["carry"] = ([carry_frame(i) for i in range(4)], [170] * 4, True, side_anchor)
     A["portal_in"] = ([sparkle(shrink(sit_frame("wide", "o", tail="up"), k), sp) for k, sp in
                        ((0.3, [(12, 12)]), (0.55, [(20, 10)]), (0.8, [(10, 16)]), (1.0, []))],
                       [100, 100, 100, 160], False, sit_anchor)
@@ -1740,17 +1704,6 @@ def build_species(sp: Species) -> int:
 WORLD_DIR = ROOT / "src" / "tigerpet" / "assets" / "world"
 
 WORLD_ART = {
-    "ball": [  # football
-        "..OOOOO..",
-        ".OAAAAAO.",
-        "OAAxxxAAO",
-        "OAxxxxxAO",
-        "OAAxxxAAO",
-        "OAAAxAASO",
-        "OAAAAASSO",
-        ".OSSSSSO.",
-        "..OOOOO..",
-    ],
     "gift_box": [
         "..yy.yy..",
         ".y..y..y.",
@@ -1799,123 +1752,7 @@ WORLD_ART = {
         "...J...",
         "...J...",
     ],
-    "chest": [
-        "..OOOOOOOOOO..",
-        ".OnnnnnnnnnnO.",
-        "OnnnnnnnnnnnnO",
-        "OuunnnnnnnnuuO",
-        "OOOOOOOyyOOOOO",
-        "OnnuunnyynuunO",
-        "OnnuunnUUnuunO",
-        "OmmuummmmmuumO",
-        "OmmuummmmmuumO",
-        "OOOOOOOOOOOOOO",
-    ],
-    "bush": [
-        "....OOOOO.....",
-        "..OOJjjjJOO...",
-        ".OJjjjjjjjJOO.",
-        "OJjjjjjJjjjjJO",
-        "OjjjJjjjjjJjjO",
-        "OjjjjjjjjjjjjO",
-        "OJjjjJjjjjJjjO",
-        "OjjjjjjjjjjjJO",
-        "OJJjjjjjJjjJJO",
-        ".OJJJJJJJJJJO.",
-        "..OOOOOOOOOO..",
-    ],
-    "box": [
-        "OOOOOOOOOOOO",
-        "OnnnnnnnnnnO",
-        "OnmmmnnmmmnO",
-        "OOOOOOOOOOOO",
-        "OnnnnnnnnnnO",
-        "OnnnnuuuunnO",
-        "OnnnnnnnnnnO",
-        "OnnnnnnnnnnO",
-        "OnnnnnnnnnnO",
-        "OnnnnnnnnnnO",
-        "OmmmmmmmmmmO",
-        "OOOOOOOOOOOO",
-    ],
-    "barrel": [
-        "..OOOOOOO..",
-        ".OnnnnnnnO.",
-        "OnnnnnnnnnO",
-        "OUUUUUUUUUO",
-        "OnnmnnnmnnO",
-        "OnnmnnnmnnO",
-        "OnnmnnnmnnO",
-        "OUUUUUUUUUO",
-        "OnnmnnnmnnO",
-        "OnnmnnnmnnO",
-        "OnnnnnnnnnO",
-        "OUUUUUUUUUO",
-        ".OmmmmmmmO.",
-        "..OOOOOOO..",
-    ],
-    "hurdle": [
-        "OOOOOOOOOO",
-        "OWrWrWrWrO",
-        "OOOOOOOOOO",
-        "OW......WO",
-        "OS......SO",
-        "OW......WO",
-        "OS......SO",
-        "OW......WO",
-        "OOO....OOO",
-    ],
-    "marker": [
-        "OOOOO.",
-        "OaaaaO",
-        "OaaaaO",
-        "OOOOO.",
-        "O.....",
-        "O.....",
-        "O.....",
-        "O.....",
-        "O.....",
-        "OO....",
-    ],
-    "rope": [  # a repeating tile
-        "OOOOOOOO",
-        "unununun",
-        "nmnmnmnm",
-        "OOOOOOOO",
-    ],
 }
-
-
-def world_goal() -> Canvas:
-    c = Canvas(12, 24)
-    for y in range(24):
-        for x in range(12):
-            if y == 0 and x < 12:
-                c.put(x, y, "O" if x in (0, 11) else "A")
-            elif x in (0, 1) or x == 11 and False:
-                c.put(x, y, "O" if x == 0 else "A")
-    for y in range(1, 23):                         # net: a diamond lattice
-        for x in range(2, 12):
-            if (x + y) % 3 == 0:
-                c.put(x, y, "g")
-    for x in range(0, 12):
-        c.put(x, 23, "O")
-    c.put(0, 0, "O")
-    return c
-
-
-def world_flag() -> Canvas:
-    c = Canvas(10, 15)
-    for y in range(15):
-        c.put(0, y, "O")
-    for y in range(6):
-        for x in range(1, 9):
-            c.put(x, y, "A" if (x + y) % 2 == 0 else "x")
-    for x in range(1, 9):
-        c.put(x, 6, "O")
-    for x in range(1, 3):
-        c.put(x, 14, "O")
-    return c
 
 
 def world_portal(frame: int, frames: int = 6) -> Canvas:
@@ -1949,8 +1786,6 @@ def build_world() -> None:
         items[name] = [art_canvas(art)]
     items["yarn"] = [art_canvas(BALL[0])]
     items["heart"] = [art_canvas(EFFECTS["heart"])]
-    items["goal"] = [world_goal()]
-    items["flag"] = [world_flag()]
     items["portal"] = [world_portal(i) for i in range(6)]
     for name, frames in items.items():
         for i, c in enumerate(frames):

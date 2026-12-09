@@ -52,7 +52,6 @@ class Settings:
     mp_social: bool = True             # let pets start friendly scenes with each other
     mp_invites: str = "friends"        # who may invite us: friends | nobody
     mp_visits: str = "ask"             # desktop visit requests: ask | nobody
-    mp_auto_play: bool = False         # let the pet play minigames by itself
     # Last position (feet x and screen name) so the pet comes back where it was.
     last_x: float | None = None
     last_screen: str | None = None

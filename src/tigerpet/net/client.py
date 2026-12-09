@@ -16,7 +16,8 @@ import random
 import threading
 import time
 
-PROTOCOL_VERSION = 1
+from tigerpet_net.protocol import PROTOCOL_VERSION
+
 # close codes sent by the server
 CLOSE_AUTH_FAILED, CLOSE_REPLACED, CLOSE_VERSION, CLOSE_TOO_MANY, CLOSE_DELETED = 4003, 4004, 4005, 4008, 4010
 FATAL = {CLOSE_AUTH_FAILED: "auth_failed", CLOSE_REPLACED: "replaced", CLOSE_VERSION: "version",
