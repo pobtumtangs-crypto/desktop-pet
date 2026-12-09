@@ -186,6 +186,11 @@ change is due: about 30 fps while the tiger is moving, a few times a second
 when it sits, and not at all while it is hidden. Numbers on other machines
 and on Windows/macOS have not been measured.
 
+A 15-minute soak test (`tools/soak_test.py`, energetic, 474 random clicks,
+drags, hovers and summons with real X input) ended with no crash and a clean
+exit. RSS stayed flat between 63.1 and 64.0 MB
+([docs/soak_results.json](docs/soak_results.json)).
+
 ## Project layout
 
 ```
