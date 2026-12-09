@@ -76,6 +76,22 @@ PALETTE = {
     "X": (255, 250, 242, 255),  # tail tip
     "N": (60, 44, 40, 255),     # nose
     "F": (110, 170, 80, 255),   # leaf green (the capybara's yuzu)
+    # world art only (props shared by every animal)
+    "u": (236, 188, 70, 255),   # gold
+    "U": (168, 116, 44, 255),   # dark gold
+    "n": (196, 148, 98, 255),   # wood
+    "m": (136, 94, 60, 255),    # dark wood
+    "j": (104, 184, 100, 255),  # leaf
+    "J": (58, 128, 70, 255),    # dark leaf
+    "p": (160, 112, 240, 255),  # portal violet
+    "Q": (96, 62, 196, 255),    # portal deep violet
+    "z": (206, 178, 255, 255),  # portal light
+    "e": (240, 96, 140, 255),   # ribbon pink
+    "i": (126, 204, 244, 255),  # fish light blue
+    "I": (70, 142, 204, 255),   # fish dark blue
+    "x": (60, 60, 70, 255),     # ball patch
+    "A": (250, 250, 252, 255),  # bright white
+    "c": (190, 220, 150, 255),  # pale green
 }
 
 # ---------------------------------------------------------------------------
@@ -1448,6 +1464,84 @@ CAPYBARA = Species(
 
 SPECIES = [TIGER, BUNNY, FOX, WOLF, CAPYBARA]
 
+
+
+# ---------------------------------------------------------------------------
+# Online-play poses: built from the same species-aware pieces as everything
+# above, so every animal waves, cuddles and dances in its own proportions.
+# ---------------------------------------------------------------------------
+
+GIFT_HAT = [  # a small gift box carried on the head (bow, ribbon, box)
+    ".y...y.",
+    "..yyy..",
+    "OOOyOOO",
+    "OeeyeeO",
+    "OeeyeeO",
+    "OOOOOOO",
+]
+
+
+def shrink(c: Canvas, k: float) -> Canvas:
+    """Scale a pose about its feet (nearest neighbour) - the portal entry/exit squeeze."""
+    out = Canvas(c.w, c.h)
+    for y in range(c.h):
+        for x in range(c.w):
+            sx = round(16 + (x - 16) / k)
+            sy = round(GROUND + (y - GROUND) / k)
+            out.put(x, y, c.get(sx, sy))
+    return out
+
+
+def sparkle(c: Canvas, spots) -> Canvas:
+    for x, y in spots:
+        c.put(x, y, "Y")
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            if c.get(x + dx, y + dy) == ".":
+                c.put(x + dx, y + dy, "y")
+    return c
+
+
+def wave_frame(i: int) -> Canvas:
+    """Sitting with one front paw raised high beside the head, swaying left and right."""
+    c = sit_frame("happy", "open" if i % 2 == 0 else "smile", tail="right" if i % 2 == 0 else "left")
+    paw = (4, 13) if i % 2 == 0 else (2, 15)       # the paw swings out and back
+    limb(c, (10, 24), paw, width=4)
+    return c
+
+
+def carry_frame(i: int) -> Canvas:
+    f = WALK[i]
+    c = side_frame(f["legs"], tail=f["tail"], body_dy=f["body_dy"])
+    top = c.bbox()[1]
+    c.paste(GIFT_HAT, 8, top - len(GIFT_HAT) + 2)
+    return c
+
+
+def headbump_frame(i: int) -> Canvas:
+    legs = [(8, 0, True), (19, 0, True), (4, 0, False), (23, 0, False)]
+    if i == 0:
+        return side_frame(legs, "open", "small", head_dx=1)
+    if i == 1:
+        return side_frame(legs, "squint", "small", head_dx=2, head_dy=0)
+    if i == 2:
+        return side_frame(legs, "happy", "open", head_dx=-2, head_dy=1)
+    return side_frame(legs, "happy", "smile", head_dx=-1, head_dy=0)
+
+
+def kick_frame(i: int) -> Canvas:
+    legs = [(8, 0, True), (19, 0, True), (4, 0, False)]
+    if i == 0:
+        return side_frame(legs + [(23, 0, False)], "open", "small")
+    c = side_frame(legs, "wide" if i < 3 else "happy", "small" if i == 1 else "open" if i == 2 else "smile")
+    if i == 1:       # wind up: the near hind leg swings back
+        limb(c, (23, 25), (29, 26))
+    elif i == 2:     # strike: the leg swings forward and up
+        limb(c, (21, 25), (12, 23))
+    else:            # follow through
+        limb(c, (22, 25), (17, 28))
+    return c
+
+
 # ---------------------------------------------------------------------------
 # Animation table
 # ---------------------------------------------------------------------------
@@ -1520,6 +1614,35 @@ def build_animations():
                     [300, 300, 400], False, sit_anchor)
     A["stretch"] = ([stretch_frame(0), stretch_frame(1), stretch_frame(1), stretch_frame(2)],
                     [400, 700, 300, 500], False, side_anchor)
+    # ---- online play ----------------------------------------------------------
+    A["wave"] = ([wave_frame(0), wave_frame(1), wave_frame(0), wave_frame(1), wave_frame(0),
+                  sit_frame("happy", "smile", tail="up")], [170, 170, 170, 170, 170, 260], False, sit_anchor)
+    A["cuddle"] = ([loaf_frame("happy", "smile", cheeks="blush", breathe=0), loaf_frame("closed", "smile", cheeks="blush", head_drop=1, breathe=1, head_dx=1),
+                    loaf_frame("happy", "smile", cheeks="blush", breathe=1), loaf_frame("closed", "smile", cheeks="blush", head_drop=1, head_dx=1)],
+                   [600, 600, 600, 600], True, (14, 15))
+    A["headbump"] = ([headbump_frame(i) for i in range(4)], [220, 140, 180, 300], False, side_anchor)
+    A["groom"] = ([sit_frame("closed", "tongue", tail="up", paw="up"), sit_frame("closed", "small", tail="right", paw="up"),
+                   sit_frame("half", "tongue", tail="up", paw="up"), sit_frame("closed", "small", tail="left", paw="up")],
+                  [260, 260, 260, 260], True, sit_anchor)
+    A["dance"] = ([sit_frame("happy", "open", tail=t, dy=d) for t, d in
+                   (("left", 0), ("high", 2), ("right", 0), ("high", 1), ("left", 2), ("right", 1))],
+                  [140] * 6, True, sit_anchor)
+    A["playfight"] = ([crouch_frame("wide", "open", butt=1), crouch_frame("happy", "open", butt=2, wiggle=1),
+                       leap_frame("happy", "open", dy=2), crouch_frame("wide", "open", butt=1, wiggle=1)],
+                      [180, 150, 150, 180], True, side_anchor)
+    A["kick"] = ([kick_frame(i) for i in range(4)], [160, 130, 130, 220], False, side_anchor)
+    A["pull"] = ([crouch_frame("squint", "open", butt=2), crouch_frame("squint", "small", butt=1, wiggle=1)],
+                 [200, 200], True, side_anchor)
+    A["carry"] = ([carry_frame(i) for i in range(4)], [170] * 4, True, side_anchor)
+    A["portal_in"] = ([sparkle(shrink(sit_frame("wide", "o", tail="up"), k), sp) for k, sp in
+                       ((0.3, [(12, 12)]), (0.55, [(20, 10)]), (0.8, [(10, 16)]), (1.0, []))],
+                      [100, 100, 100, 160], False, sit_anchor)
+    A["portal_out"] = ([sparkle(shrink(sit_frame("happy", "open", tail="high"), k), sp) for k, sp in
+                        ((1.0, []), (0.8, [(10, 16)]), (0.55, [(20, 10)]), (0.3, [(12, 12)]))],
+                       [160, 100, 100, 100], False, sit_anchor)
+    A["celebrate"] = ([sit_frame("happy", "open", tail="high"), jump_up_frame(dy=0), jump_up_frame(dy=3),
+                       jump_up_frame(dy=0), sit_frame("happy", "open", tail="high", dy=1),
+                       sit_frame("happy", "smile", tail="high")], [160, 130, 150, 130, 150, 400], False, sit_anchor)
     return A
 
 
@@ -1607,10 +1730,253 @@ def build_species(sp: Species) -> int:
     return stray_total
 
 
+
+
+# ---------------------------------------------------------------------------
+# World art: props shared by every animal (online play). One transparent PNG
+# each, so any of them can be swapped without touching a skin.
+# ---------------------------------------------------------------------------
+
+WORLD_DIR = ROOT / "src" / "tigerpet" / "assets" / "world"
+
+WORLD_ART = {
+    "ball": [  # football
+        "..OOOOO..",
+        ".OAAAAAO.",
+        "OAAxxxAAO",
+        "OAxxxxxAO",
+        "OAAxxxAAO",
+        "OAAAxAASO",
+        "OAAAAASSO",
+        ".OSSSSSO.",
+        "..OOOOO..",
+    ],
+    "gift_box": [
+        "..yy.yy..",
+        ".y..y..y.",
+        "..yyyyy..",
+        "OOOOyOOOO",
+        "OeeeyeeeO",
+        "OyyyyyyyO",
+        "OeeeyeeeO",
+        "OeeeyeeeO",
+        "OOOOOOOOO",
+    ],
+    "star": [
+        "...y...",
+        "..yYy..",
+        "yyyYyyy",
+        ".yYYYy.",
+        "..yyy..",
+        ".yy.yy.",
+        ".y...y.",
+    ],
+    "note": [
+        "..bbb",
+        "..bB.",
+        "..b..",
+        "..b..",
+        ".bb..",
+        "bBb..",
+        "bb...",
+    ],
+    "fish": [
+        "....OOOO....",
+        "..OOiiiiO.O.",
+        ".OiiEiiiiOIO",
+        "OiiiiiiiiIIO",
+        ".OiiiiiiiOIO",
+        "..OOSiiOO.O.",
+        "....OOOO....",
+    ],
+    "flower": [
+        "..eee..",
+        ".eeyee.",
+        "..eee..",
+        "...J...",
+        ".J.J...",
+        "..JJ...",
+        "...J...",
+        "...J...",
+    ],
+    "chest": [
+        "..OOOOOOOOOO..",
+        ".OnnnnnnnnnnO.",
+        "OnnnnnnnnnnnnO",
+        "OuunnnnnnnnuuO",
+        "OOOOOOOyyOOOOO",
+        "OnnuunnyynuunO",
+        "OnnuunnUUnuunO",
+        "OmmuummmmmuumO",
+        "OmmuummmmmuumO",
+        "OOOOOOOOOOOOOO",
+    ],
+    "bush": [
+        "....OOOOO.....",
+        "..OOJjjjJOO...",
+        ".OJjjjjjjjJOO.",
+        "OJjjjjjJjjjjJO",
+        "OjjjJjjjjjJjjO",
+        "OjjjjjjjjjjjjO",
+        "OJjjjJjjjjJjjO",
+        "OjjjjjjjjjjjJO",
+        "OJJjjjjjJjjJJO",
+        ".OJJJJJJJJJJO.",
+        "..OOOOOOOOOO..",
+    ],
+    "box": [
+        "OOOOOOOOOOOO",
+        "OnnnnnnnnnnO",
+        "OnmmmnnmmmnO",
+        "OOOOOOOOOOOO",
+        "OnnnnnnnnnnO",
+        "OnnnnuuuunnO",
+        "OnnnnnnnnnnO",
+        "OnnnnnnnnnnO",
+        "OnnnnnnnnnnO",
+        "OnnnnnnnnnnO",
+        "OmmmmmmmmmmO",
+        "OOOOOOOOOOOO",
+    ],
+    "barrel": [
+        "..OOOOOOO..",
+        ".OnnnnnnnO.",
+        "OnnnnnnnnnO",
+        "OUUUUUUUUUO",
+        "OnnmnnnmnnO",
+        "OnnmnnnmnnO",
+        "OnnmnnnmnnO",
+        "OUUUUUUUUUO",
+        "OnnmnnnmnnO",
+        "OnnmnnnmnnO",
+        "OnnnnnnnnnO",
+        "OUUUUUUUUUO",
+        ".OmmmmmmmO.",
+        "..OOOOOOO..",
+    ],
+    "hurdle": [
+        "OOOOOOOOOO",
+        "OWrWrWrWrO",
+        "OOOOOOOOOO",
+        "OW......WO",
+        "OS......SO",
+        "OW......WO",
+        "OS......SO",
+        "OW......WO",
+        "OOO....OOO",
+    ],
+    "marker": [
+        "OOOOO.",
+        "OaaaaO",
+        "OaaaaO",
+        "OOOOO.",
+        "O.....",
+        "O.....",
+        "O.....",
+        "O.....",
+        "O.....",
+        "OO....",
+    ],
+    "rope": [  # a repeating tile
+        "OOOOOOOO",
+        "unununun",
+        "nmnmnmnm",
+        "OOOOOOOO",
+    ],
+}
+
+
+def world_goal() -> Canvas:
+    c = Canvas(12, 24)
+    for y in range(24):
+        for x in range(12):
+            if y == 0 and x < 12:
+                c.put(x, y, "O" if x in (0, 11) else "A")
+            elif x in (0, 1) or x == 11 and False:
+                c.put(x, y, "O" if x == 0 else "A")
+    for y in range(1, 23):                         # net: a diamond lattice
+        for x in range(2, 12):
+            if (x + y) % 3 == 0:
+                c.put(x, y, "g")
+    for x in range(0, 12):
+        c.put(x, 23, "O")
+    c.put(0, 0, "O")
+    return c
+
+
+def world_flag() -> Canvas:
+    c = Canvas(10, 15)
+    for y in range(15):
+        c.put(0, y, "O")
+    for y in range(6):
+        for x in range(1, 9):
+            c.put(x, y, "A" if (x + y) % 2 == 0 else "x")
+    for x in range(1, 9):
+        c.put(x, 6, "O")
+    for x in range(1, 3):
+        c.put(x, 14, "O")
+    return c
+
+
+def world_portal(frame: int, frames: int = 6) -> Canvas:
+    """A swirling violet ring; the ring dashes rotate from frame to frame."""
+    import math
+    c = Canvas(20, 28)
+    cx, cy, rx, ry = 9.5, 13.5, 8.5, 12.5
+    for y in range(c.h):
+        for x in range(c.w):
+            d = math.hypot((x - cx) / rx, (y - cy) / ry)
+            ang = math.atan2((y - cy) / ry, (x - cx) / rx)
+            if d <= 0.62:
+                spiral = (ang + d * 5 - frame * 2 * math.pi / frames) % (2 * math.pi)
+                c.put(x, y, "z" if spiral < 0.9 else "p" if spiral < 3.0 else "Q")
+            elif d <= 0.86:
+                c.put(x, y, "Q" if int(d * 10) % 2 else "p")
+            elif d <= 1.0:
+                dash = (ang * 4 / math.pi - frame * 8 / frames) % 2
+                c.put(x, y, "A" if dash < 0.7 else "z")
+    return c
+
+
+def build_world() -> None:
+    global SP
+    SP = TIGER
+    if WORLD_DIR.exists():
+        shutil.rmtree(WORLD_DIR)
+    WORLD_DIR.mkdir(parents=True)
+    items: dict[str, list[Canvas]] = {}
+    for name, art in WORLD_ART.items():
+        items[name] = [art_canvas(art)]
+    items["yarn"] = [art_canvas(BALL[0])]
+    items["heart"] = [art_canvas(EFFECTS["heart"])]
+    items["goal"] = [world_goal()]
+    items["flag"] = [world_flag()]
+    items["portal"] = [world_portal(i) for i in range(6)]
+    for name, frames in items.items():
+        for i, c in enumerate(frames):
+            c.image().save(WORLD_DIR / (f"{name}_{i}.png" if len(frames) > 1 else f"{name}.png"))
+    # preview sheet
+    scale = 6
+    cell = 36 * scale // 2
+    sheet = Image.new("RGBA", (9 * (30 * scale // 2 + 12), 3 * (30 * scale // 2 + 10)), (150, 172, 196, 255))
+    x = y = 6
+    for name, frames in items.items():
+        for c in frames[:1] if name != "portal" else frames[:2]:
+            im = c.image().resize((c.w * scale // 2, c.h * scale // 2), Image.NEAREST)
+            if x + im.width > sheet.width - 6:
+                x, y = 6, y + 30 * scale // 2 + 8
+            sheet.alpha_composite(im, (x, y))
+            x += im.width + 10
+    sheet.crop((0, 0, sheet.width, min(sheet.height, y + 30 * scale // 2 + 10))).save(SHEETS / "world.png")
+    print(f"world art: {sum(len(f) for f in items.values())} images in {len(items)} props -> {WORLD_DIR}")
+
+
 def main(only=None) -> int:
     for sp in SPECIES:
         if only is None or sp.id in only:
             build_species(sp)
+    if only is None or "world" in only:
+        build_world()
     return 0
 
 

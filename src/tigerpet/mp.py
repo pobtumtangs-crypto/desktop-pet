@@ -463,6 +463,13 @@ class MultiplayerController:
             hit = self.skins[skin_id] = (manifest, SpriteBank(manifest))
         return hit
 
+    def lane_offset(self, uid: str) -> float:
+        """Racers share one track, so each gets its own lane: a small client-side lift, drawing only."""
+        if (self.state.activity or {}).get("kind") != "race":
+            return 0.0
+        ids = sorted(m["id"] for m in (self.state.room or {}).get("members", []))
+        return 3.0 * ids.index(uid) if uid in ids else 0.0
+
     # ------------------------------------------------------------ own pose
     def _screen(self):
         pet = self.app.pet
@@ -525,7 +532,8 @@ class MultiplayerController:
             pose = poses[me]
             screen = self._screen()
             x = x_to_screen(pose.x, screen.left, screen.w)
-            pet.set_puppet(x, height_to_screen(pose.y, max(app.unit, 0.01)), pose.d, pose.a, app.now())
+            pet.set_puppet(x, height_to_screen(pose.y + self.lane_offset(me), max(app.unit, 0.01)), pose.d,
+                           pose.a, app.now())
             app._kick()
         elif pet.puppet:
             pet.release_puppet(app.now())
@@ -564,7 +572,16 @@ class MultiplayerController:
             return H - height_to_screen(h_sprite, unit)
 
         # --- props first so pets walk in front of them
-        for img, lx, h in self._props(art, t):
+        for prop in self._props(art, t):
+            if prop[0] == "tile":                       # a rope: repeat the tile between two points
+                _, tile, lx0, lx1, h = prop
+                step = tile.width() * unit
+                x = x_px(max(lx0, 0.0))
+                while x < x_px(min(lx1, ROOM_W)):
+                    items.append(Item(tile, x, floor_px(h) - tile.height() * unit))
+                    x += step
+                continue
+            img, lx, h = prop
             items.append(Item(img, x_px(lx) - img.width() * unit / 2, floor_px(h) - img.height() * unit))
         # --- pets
         arrivals = {p.uid: p for p in self.portals if p.kind == "in"}
@@ -627,7 +644,7 @@ class MultiplayerController:
         mirrored = (pose.d > 0) == (manifest.facing == "left")
         img = bank.compose(anim_name, idx, mirrored, [])
         left = x_px(pose.x) - 16 * unit
-        top = floor_px(pose.y) - (CANVAS_TOP + manifest.anchor[1]) * unit
+        top = floor_px(pose.y + self.lane_offset(uid)) - (CANVAS_TOP + manifest.anchor[1]) * unit
         label = "" if ghost else self.state.pet_name_of(uid)
         out = [Item(img, left, top, alpha, label, left + 16 * unit, top + (CANVAS_TOP + 2) * unit,
                     sprite_scale=scale_k)]
@@ -650,7 +667,7 @@ class MultiplayerController:
             return out
         if kind in ("football", "toy") and "ball" in g:
             bx, by = g["ball"]
-            out.append((art.get("ball"), bx, by))
+            out.append((art.get("ball" if kind == "football" else "yarn"), bx, by))
         if kind == "football":
             goal = art.get("goal")
             out.append((goal, 12.0, 0.0))
@@ -661,8 +678,9 @@ class MultiplayerController:
             out.append((art.get("flag"), info.get("finish", 560.0), 0.0))
         elif kind == "tug":
             r = g.get("r", 0.0)
-            out.append((art.get("rope"), ROOM_W / 2 + r * 140.0, 4.0))
-            out.append((art.get("marker"), ROOM_W / 2 + r * 140.0, 14.0))
+            centre = ROOM_W / 2 + r * 140.0
+            out.append(("tile", art.get("rope"), centre - 120.0, centre + 120.0, 6.0))
+            out.append((art.get("marker"), centre, 6.0))
         elif kind == "treasure":
             for x in g.get("chests", []):
                 out.append((art.get("chest"), x, 0.0))

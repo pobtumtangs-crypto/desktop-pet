@@ -456,6 +456,242 @@
         17,
         12
       ]
+    },
+    "wave": {
+      "frames": [
+        "wave/00.png",
+        "wave/01.png",
+        "wave/02.png",
+        "wave/03.png",
+        "wave/04.png",
+        "wave/05.png"
+      ],
+      "durations_ms": [
+        170,
+        170,
+        170,
+        170,
+        170,
+        260
+      ],
+      "loop": false,
+      "emote_anchor": [
+        21,
+        7
+      ]
+    },
+    "cuddle": {
+      "frames": [
+        "cuddle/00.png",
+        "cuddle/01.png",
+        "cuddle/02.png",
+        "cuddle/03.png"
+      ],
+      "durations_ms": [
+        600,
+        600,
+        600,
+        600
+      ],
+      "loop": true,
+      "emote_anchor": [
+        14,
+        15
+      ]
+    },
+    "headbump": {
+      "frames": [
+        "headbump/00.png",
+        "headbump/01.png",
+        "headbump/02.png",
+        "headbump/03.png"
+      ],
+      "durations_ms": [
+        220,
+        140,
+        180,
+        300
+      ],
+      "loop": false,
+      "emote_anchor": [
+        17,
+        12
+      ]
+    },
+    "groom": {
+      "frames": [
+        "groom/00.png",
+        "groom/01.png",
+        "groom/02.png",
+        "groom/03.png"
+      ],
+      "durations_ms": [
+        260,
+        260,
+        260,
+        260
+      ],
+      "loop": true,
+      "emote_anchor": [
+        21,
+        7
+      ]
+    },
+    "dance": {
+      "frames": [
+        "dance/00.png",
+        "dance/01.png",
+        "dance/02.png",
+        "dance/03.png",
+        "dance/04.png",
+        "dance/05.png"
+      ],
+      "durations_ms": [
+        140,
+        140,
+        140,
+        140,
+        140,
+        140
+      ],
+      "loop": true,
+      "emote_anchor": [
+        21,
+        7
+      ]
+    },
+    "playfight": {
+      "frames": [
+        "playfight/00.png",
+        "playfight/01.png",
+        "playfight/02.png",
+        "playfight/03.png"
+      ],
+      "durations_ms": [
+        180,
+        150,
+        150,
+        180
+      ],
+      "loop": true,
+      "emote_anchor": [
+        17,
+        12
+      ]
+    },
+    "kick": {
+      "frames": [
+        "kick/00.png",
+        "kick/01.png",
+        "kick/02.png",
+        "kick/03.png"
+      ],
+      "durations_ms": [
+        160,
+        130,
+        130,
+        220
+      ],
+      "loop": false,
+      "emote_anchor": [
+        17,
+        12
+      ]
+    },
+    "pull": {
+      "frames": [
+        "pull/00.png",
+        "pull/01.png"
+      ],
+      "durations_ms": [
+        200,
+        200
+      ],
+      "loop": true,
+      "emote_anchor": [
+        17,
+        12
+      ]
+    },
+    "carry": {
+      "frames": [
+        "carry/00.png",
+        "carry/01.png",
+        "carry/02.png",
+        "carry/03.png"
+      ],
+      "durations_ms": [
+        170,
+        170,
+        170,
+        170
+      ],
+      "loop": true,
+      "emote_anchor": [
+        17,
+        12
+      ]
+    },
+    "portal_in": {
+      "frames": [
+        "portal_in/00.png",
+        "portal_in/01.png",
+        "portal_in/02.png",
+        "portal_in/03.png"
+      ],
+      "durations_ms": [
+        100,
+        100,
+        100,
+        160
+      ],
+      "loop": false,
+      "emote_anchor": [
+        21,
+        7
+      ]
+    },
+    "portal_out": {
+      "frames": [
+        "portal_out/00.png",
+        "portal_out/01.png",
+        "portal_out/02.png",
+        "portal_out/03.png"
+      ],
+      "durations_ms": [
+        160,
+        100,
+        100,
+        100
+      ],
+      "loop": false,
+      "emote_anchor": [
+        21,
+        7
+      ]
+    },
+    "celebrate": {
+      "frames": [
+        "celebrate/00.png",
+        "celebrate/01.png",
+        "celebrate/02.png",
+        "celebrate/03.png",
+        "celebrate/04.png",
+        "celebrate/05.png"
+      ],
+      "durations_ms": [
+        160,
+        130,
+        150,
+        130,
+        150,
+        400
+      ],
+      "loop": false,
+      "emote_anchor": [
+        21,
+        7
+      ]
     }
   },
   "effects": {
