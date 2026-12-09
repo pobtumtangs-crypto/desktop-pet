@@ -10,11 +10,20 @@ from PySide6.QtNetwork import QLocalServer, QLocalSocket
 
 
 def server_name() -> str:
+    """One pet per user and settings file.
+
+    Two copies sharing a settings file would overwrite each other's changes,
+    so they are prevented; a copy started with its own --config-dir is a
+    separate pet and may run alongside.
+    """
+    from tigerpet.config import settings_path
+
     try:
         user = getpass.getuser()
     except Exception:
         user = "user"
-    digest = hashlib.sha1(user.encode("utf-8", "replace")).hexdigest()[:10]
+    key = f"{user}\0{settings_path().resolve()}"
+    digest = hashlib.sha1(key.encode("utf-8", "replace")).hexdigest()[:10]
     return f"tigerpet-{digest}"
 
 

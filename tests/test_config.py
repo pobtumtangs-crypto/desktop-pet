@@ -91,3 +91,11 @@ def test_saved_file_is_plain_json(tmp_path):
     store.save(Settings(name="Tora"))
     data = json.loads((tmp_path / "settings.json").read_text())
     assert data["name"] == "Tora" and data["size"] == 64
+
+
+def test_instance_lock_is_per_settings_file(tmp_path, monkeypatch):
+    from tigerpet.single_instance import server_name
+    monkeypatch.setenv("TIGERPET_CONFIG_DIR", str(tmp_path / "a"))
+    a1, a2 = server_name(), server_name()
+    monkeypatch.setenv("TIGERPET_CONFIG_DIR", str(tmp_path / "b"))
+    assert a1 == a2 and server_name() != a1 and len(a1) < 40

@@ -32,8 +32,9 @@ def main():
     cfg = tempfile.mkdtemp()
     Path(cfg, "settings.json").write_text(json.dumps({"activity": "energetic"}))
     env = {**os.environ, "TIGERPET_CONFIG_DIR": cfg}
+    log_file = open(Path(cfg, "pet.log"), "w+")  # a file, so a chatty pet can never block
     proc = subprocess.Popen([sys.executable, "-m", "tigerpet"], env=env, cwd=ROOT,
-                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+                            stdout=log_file, stderr=subprocess.STDOUT, text=True)
     p = psutil.Process(proc.pid)
     time.sleep(4)
     samples, actions = [], 0
@@ -75,7 +76,8 @@ def main():
         code = proc.wait(10)
     else:
         code = proc.returncode
-    log = proc.stdout.read()
+    log_file.seek(0)
+    log = log_file.read()
     print(json.dumps({"alive_at_end": alive, "exit_code": code, "actions": actions,
                       "rss_mb_every_30s": samples, "log_tail": log[-2000:]}, indent=1))
     return 0 if alive and code == 0 else 1

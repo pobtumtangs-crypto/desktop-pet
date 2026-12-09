@@ -1,1 +1,233 @@
-# desktop-pet
+# TigerPet
+
+A tiny pixel-art white tiger that lives on your desktop. It walks along the
+bottom of the screen, naps, stretches, chases your cursor, plays with a
+yarn ball, and reacts when you click, pet or pick it up.
+
+![TigerPet poses](docs/preview.png)
+
+- Plain Python + PySide6 (Qt). No network access, no accounts, no AI or external APIs.
+- Pixel-perfect: art is drawn at 32 x 32 and only ever scaled by whole numbers,
+  nearest-neighbour, also on HiDPI screens.
+- Light: about 0.4–0.7 % of one CPU core while active and ~78 MB RSS in our
+  measurements (see [Performance](#performance)).
+- Works on its own; it does not need or talk to any other application.
+
+Platform support is **not** equal. Only Linux/X11 has been tested
+interactively; read [COMPATIBILITY.md](COMPATIBILITY.md) before relying on
+Windows or macOS.
+
+## Run it from source
+
+Requires Python 3.10 or newer. Development used 3.13; CI also runs the unit tests on 3.10.
+
+```bash
+git clone <this repository> desktop-pet && cd desktop-pet
+python3 -m venv .venv
+source .venv/bin/activate            # Windows: .venv\Scripts\activate
+pip install -r requirements.txt      # pinned PySide6-Essentials
+pip install -e . --no-deps
+python -m tigerpet                   # or just: tigerpet
+```
+
+Without installing, `PYTHONPATH=src python -m tigerpet` from the repository
+root works too.
+
+**Linux system libraries.** Qt's X11 plugin needs a few libraries that minimal
+installs lack. On Debian/Ubuntu:
+
+```bash
+sudo apt install libxcb-cursor0 libxkbcommon-x11-0 libxcb-icccm4 libxcb-image0 \
+  libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-xkb1 libegl1
+```
+
+Without a compositor (picom, KWin, Mutter, ...) X11 cannot draw transparent
+windows, so the tiger would sit on a black box. Every mainstream desktop
+environment runs one already.
+
+## Playing with it
+
+| You do | The tiger |
+| --- | --- |
+| Click it | looks happy (heart); wakes up if asleep |
+| Double-click | jumps |
+| Click it a lot (5 clicks in 2.5 s) | gets annoyed and flattens its ears |
+| Rub the cursor back and forth over it | enjoys being petted (hearts); purrs in its sleep |
+| Drag it | dangles from your cursor; let go and it falls, with gravity, and lands |
+| Move the cursor near it | notices you and looks over |
+| Right-click → **Play** | a yarn ball appears; the tiger stalks, pounces and bats it. Click the ball to kick it yourself |
+| Leave the mouse alone (5 min) | lies down and falls asleep; it wakes when the mouse moves again |
+
+On its own it idles, blinks, looks around, sits, lies down, walks, runs,
+stretches, yawns, grooms, gets curious or thoughtful, chases the cursor
+(if enabled) and naps. The activity level changes how often and how fast it
+moves.
+
+### Right-click menu and tray
+
+Right-clicking the tiger opens **Pet**, **Play**, **Rename…**, **Size**
+(32, 64, 96, 128 px), **Activity** (lazy, balanced, energetic),
+**Settings…**, **Hide** and **Quit**. The tray icon's menu has
+**Hide/Show**, **Summon** (bring the tiger to the screen your mouse is on),
+**Settings…** and **Quit**; clicking the tray icon toggles the tiger.
+
+If the desktop has no system tray, the right-click menu is the way in, and
+**Hide** becomes **Hide for 10 minutes** so the tiger can never be lost.
+`tigerpet --show` or `tigerpet --summon` also bring it back.
+
+### Settings
+
+**Settings…** covers name, size, activity, movement on/off, cursor chasing,
+always on top, sleep when you are inactive, hide while a fullscreen app is
+active, and launch at startup. Options the current platform cannot do are
+greyed out with the reason.
+
+Settings are saved as JSON:
+
+| OS | File |
+| --- | --- |
+| Windows | `%APPDATA%\TigerPet\settings.json` |
+| macOS | `~/Library/Application Support/TigerPet/settings.json` |
+| Linux | `$XDG_CONFIG_HOME/tigerpet/settings.json` (usually `~/.config/tigerpet/`) |
+
+A corrupt settings file is renamed to `settings.json.corrupt-<time>` and the
+defaults are used. `TIGERPET_CONFIG_DIR` or `--config-dir` puts it elsewhere.
+
+**Launch at startup** writes a per-user entry only: the `TigerPet` value under
+`HKCU\Software\Microsoft\Windows\CurrentVersion\Run` on Windows,
+`~/Library/LaunchAgents/io.github.tigerpet.desktoppet.plist` on macOS, and
+`~/.config/autostart/tigerpet.desktop` on Linux. Turning the option off
+removes it again.
+
+### Command line
+
+```
+tigerpet [--summon | --show | --hide]   # control the running copy
+         [--diagnostics]                # print what this platform supports, as JSON
+         [--smoke-test SECONDS]         # run briefly, print a status line, exit
+         [--report FILE]                # also write that JSON to FILE
+         [--config-dir DIR] [--no-tray] [--no-single-instance]
+```
+
+Only one copy runs per user (and settings file). Starting a second one summons the first;
+a copy started with its own `--config-dir` is a separate pet.
+
+## Wayland
+
+The pet has to place its own window, track the global cursor and pass clicks
+through transparent pixels. Wayland deliberately allows none of these to
+ordinary apps. So on Linux:
+
+- **Wayland with XWayland** (GNOME, KDE and most others by default): TigerPet runs
+  through XWayland (`QT_QPA_PLATFORM=xcb`) and everything works as on X11,
+  except that fullscreen detection only sees XWayland apps.
+- **Native Wayland** (no XWayland, or `TIGERPET_NATIVE_WAYLAND=1`): *stationary
+  mode*. The tiger stays where the compositor puts it, animates, reacts to
+  clicks and petting, and can be moved with a drag (handed to the compositor).
+  Walking, gravity, the ball and cursor chasing are off. This was tested with
+  headless Weston only.
+
+## Building packages
+
+```bash
+pip install -r requirements-dev.txt
+python packaging/build.py --smoke     # build, archive, then launch it for 3 s
+```
+
+| OS | Output in `dist/` |
+| --- | --- |
+| Windows | `TigerPet-1.0.0-windows-x64.zip` with a single `TigerPet.exe` |
+| macOS | `TigerPet-1.0.0-macos-<arch>.zip` with `TigerPet.app` (menu-bar app, no Dock icon) |
+| Linux | `TigerPet-1.0.0-linux-x64.tar.gz`, a portable folder; run `TigerPet/TigerPet` |
+
+PyInstaller does not cross-compile: each package is built on its own OS.
+GitHub Actions ([.github/workflows/build.yml](.github/workflows/build.yml))
+does that for all three on every push, smoke-tests each package, and uploads
+it as a workflow artifact. Pushing a `v*` tag also creates a draft release.
+
+The packages are **not code-signed**. Windows SmartScreen will warn, and on
+macOS you have to right-click → Open the first time. See
+[docs/SIGNING.md](docs/SIGNING.md) for how to sign and notarise.
+
+## Tests
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest -q          # unit tests: skin, physics, behaviour, settings, platforms
+bash tools/run_gui_tests.sh  # Linux: real-window tests on a throw-away X11 desktop
+```
+
+The GUI tests need `xvfb`, `openbox`, `picom`, `stalonetray`, `xdotool`
+(and `weston` for the Wayland test). They start real windows and use real
+X input to check transparency, click-through, no focus stealing, dragging
+and gravity, jumping, the ball, hiding, the tray, fullscreen hiding, HiDPI
+scaling, autostart files, single-instance behaviour and settings persistence.
+
+`tools/measure_perf.py` measures CPU and memory, and
+`tools/soak_test.py --minutes 15` pokes the pet with random input for a while
+and records memory.
+
+## Performance
+
+Measured with `tools/measure_perf.py`: 120 s per scenario, Linux X11 (Xvfb +
+picom) in a 4-CPU container, Python 3.13, PySide6 6.12.1. CPU is a share of
+**one** core, for the pet process only. The raw numbers are in
+[docs/perf_results.json](docs/perf_results.json).
+
+| Scenario | CPU | RSS | USS |
+| --- | --- | --- | --- |
+| Calm (movement off) | 0.39 % | 78.3 MB | 61.1 MB |
+| Default (balanced, walking) | 0.58 % | 78.5 MB | 61.2 MB |
+| Energetic | 0.66 % | 78.4 MB | 61.2 MB |
+| Hidden | 0.01 % | 78.4 MB | 61.3 MB |
+
+There is no fixed frame loop. One timer wakes exactly when the next frame
+change is due: about 30 fps while the tiger is moving, a few times a second
+when it sits, and not at all while it is hidden. Numbers on other machines
+and on Windows/macOS have not been measured.
+
+## Project layout
+
+```
+src/tigerpet/
+  pet.py, behavior.py      the tiger's brain: a state machine with weighted, cooldown-limited actions
+  physics.py               gravity, floors, walls, the ball
+  animation.py, skin.py    frame timing; loading and validating skin manifests
+  interaction.py           click / double-click / drag recognition, pestering counter
+  config.py                settings and their JSON file
+  platforms/               Windows, macOS and Linux specifics (autostart, fullscreen, Wayland)
+  ui/                      Qt windows, sprite drawing, settings dialog
+  app.py                   wires it all together: timer, menus, tray, command line
+  assets/skins/white_tiger/  the frames and skin.json
+tools/build_sprites.py     regenerates every sprite from code (see ASSETS.md)
+packaging/                 PyInstaller spec, build script, icons
+```
+
+Everything except `ui/` and `app.py` is plain Python without Qt, so the
+behaviour is unit-tested quickly and deterministically.
+
+### Skins
+
+A skin is a folder with PNG frames and a `skin.json` manifest. The manifest
+lists animations (frames, per-frame durations, looping, emote anchor), effect
+sprites and props, plus the frame size and the feet anchor. Art faces one way
+and is mirrored at runtime. `load_manifest()` checks that the required
+animations exist and that no path leaves the folder. Version 1 ships only the
+white tiger and has no skin picker; a new skin only needs a folder in this
+format.
+
+## Known limitations
+
+- Inactivity is judged from mouse movement only: typing without moving the
+  mouse counts as inactive.
+- Fullscreen hiding: works on Windows and on X11/XWayland; not implemented on
+  macOS (greyed out).
+- Native Wayland runs in stationary mode, as described above.
+- Packages are unsigned.
+- Windows and macOS have only been exercised in CI. See COMPATIBILITY.md.
+
+## Licence
+
+No licence has been chosen yet, so all rights are reserved by the project
+owner for now. Add a `LICENSE` file before publishing or accepting
+contributions. Asset provenance is documented in [ASSETS.md](ASSETS.md).

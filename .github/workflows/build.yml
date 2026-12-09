@@ -1,0 +1,152 @@
+name: Test and build
+
+# Unit tests on all three systems, real-input GUI tests on a virtual Linux
+# desktop, then a PyInstaller package per platform that is launched once
+# (--smoke-test) before it is uploaded. Tags named v* also get a draft
+# GitHub release with the packages attached.
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: "3.13"
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+
+jobs:
+  unit:
+    name: Unit tests (${{ matrix.os }}, Python ${{ matrix.python }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-latest, macos-latest]
+        python: ["3.13"]
+        include:
+          - os: ubuntu-24.04
+            python: "3.10"   # the oldest version pyproject.toml accepts
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Qt runtime libraries (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3
+      - name: Install
+        run: |
+          python -m pip install -r requirements-dev.txt
+          python -m pip install -e . --no-deps
+      - name: Unit tests
+        run: python -m pytest -q -rs
+      - name: Launch from source (Windows and macOS have a desktop session)
+        if: runner.os != 'Linux'
+        shell: bash
+        run: |
+          mkdir -p ci-report
+          python -m tigerpet --diagnostics --report ci-report/diagnostics.json
+          python -m tigerpet --smoke-test 4 --no-single-instance --report ci-report/smoke.json
+          cat ci-report/diagnostics.json ci-report/smoke.json
+      - name: Upload launch report
+        if: runner.os != 'Linux' && always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: launch-report-${{ matrix.os }}-py${{ matrix.python }}
+          path: ci-report/
+          if-no-files-found: ignore
+
+  gui-linux:
+    name: GUI tests (Linux X11 + Wayland)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Virtual desktop and Qt runtime libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb x11-utils openbox picom stalonetray xdotool weston \
+            libegl1 libgl1 libxkbcommon0 libxkbcommon-x11-0 libfontconfig1 libdbus-1-3 \
+            libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 \
+            libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libxcb-xkb1
+      - name: Install
+        run: |
+          python -m pip install -r requirements-dev.txt
+          python -m pip install -e . --no-deps
+      - name: GUI smoke tests (real X input via xdotool)
+        run: bash tools/run_gui_tests.sh -rs
+
+  package:
+    name: Package (${{ matrix.label }})
+    needs: unit
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: windows-x64
+            os: windows-latest
+          - label: macos-arm64
+            os: macos-latest
+          - label: macos-x64
+            os: macos-15-intel
+          - label: linux-x64
+            os: ubuntu-22.04   # older glibc, so the build runs on more distributions
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Virtual display and Qt runtime libraries (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb x11-utils libegl1 libgl1 libxkbcommon0 libxkbcommon-x11-0 \
+            libfontconfig1 libdbus-1-3 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 \
+            libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libxcb-xkb1
+      - name: Install
+        run: python -m pip install -r requirements-dev.txt
+      - name: Build and smoke-test the package
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            source tools/virtual_desktop.sh :99
+          fi
+          python packaging/build.py --smoke
+      - uses: actions/upload-artifact@v5
+        with:
+          name: TigerPet-${{ matrix.label }}
+          path: |
+            dist/TigerPet-*.zip
+            dist/TigerPet-*.tar.gz
+          if-no-files-found: error
+
+  release:
+    name: Draft release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [package, gui-linux]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v6
+        with:
+          path: packages
+          pattern: TigerPet-*
+          merge-multiple: true
+      - name: Create a draft release with the packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" packages/* --repo "$GITHUB_REPOSITORY" \
+            --draft --title "TigerPet $GITHUB_REF_NAME" \
+            --notes "Unsigned builds. See docs/SIGNING.md and COMPATIBILITY.md before sharing."
