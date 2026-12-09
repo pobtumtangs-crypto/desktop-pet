@@ -1,6 +1,7 @@
 """Operator commands: backup and restore round-trip real accounts, and refuse bad input."""
 
 import sqlite3
+from pathlib import Path
 
 import pytest
 
@@ -42,7 +43,7 @@ def test_restore_refuses_to_overwrite_without_force_and_keeps_a_safety_copy(tmp_
     with pytest.raises(SystemExit, match="--force"):
         restore_database(str(backup), str(live))
     kept = restore_database(str(backup), str(live), force=True)
-    assert kept and (tmp_path / kept.rsplit("/", 1)[1]).exists()
+    assert kept and Path(kept).exists() and Path(kept).parent == tmp_path
 
 
 def test_restore_rejects_files_that_are_not_tigerpet_databases(tmp_path):
