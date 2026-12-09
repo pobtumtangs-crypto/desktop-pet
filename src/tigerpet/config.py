@@ -28,6 +28,8 @@ from tigerpet.skin import DEFAULT_SKIN, SKIN_ID
 SIZES = (32, 64, 96, 128)
 ACTIVITY_LEVELS = ("lazy", "balanced", "energetic")
 NAME_MAX = 24
+MP_INVITES = ("friends", "nobody")
+MP_VISITS = ("ask", "nobody")
 
 
 @dataclass
@@ -43,6 +45,14 @@ class Settings:
     inactivity_minutes: int = 5
     hide_in_fullscreen: bool = True
     launch_at_startup: bool = False
+    # Online play is opt-in: nothing touches the network until mp_enabled is turned on.
+    mp_enabled: bool = False
+    mp_server: str = ""                # https://host[:port] of a TigerPet server
+    mp_allow_insecure: bool = False    # permit plain http/ws to a non-private host (never recommended)
+    mp_social: bool = True             # let pets start friendly scenes with each other
+    mp_invites: str = "friends"        # who may invite us: friends | nobody
+    mp_visits: str = "ask"             # desktop visit requests: ask | nobody
+    mp_auto_play: bool = False         # let the pet play minigames by itself
     # Last position (feet x and screen name) so the pet comes back where it was.
     last_x: float | None = None
     last_screen: str | None = None
@@ -73,6 +83,12 @@ def _validate(key: str, value, default):
     if key == "inactivity_minutes":
         ok = isinstance(value, int) and not isinstance(value, bool) and 1 <= value <= 120
         return value if ok else default
+    if key == "mp_server":
+        return value.strip() if isinstance(value, str) and len(value) <= 300 else default
+    if key == "mp_invites":
+        return value if value in MP_INVITES else default
+    if key == "mp_visits":
+        return value if value in MP_VISITS else default
     if key == "last_x":
         ok = isinstance(value, (int, float)) and not isinstance(value, bool) and abs(value) < 1e6
         return float(value) if ok else None

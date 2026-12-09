@@ -190,6 +190,8 @@ def test_visit_invite_flow_and_ending(server):
         # the visitor returns home
         await bo.request(t="room_leave")
         assert (await bo.expect("room", where=lambda m: m["room"] is None))["reason"] == "left"
+        # the last visitor going home ends the visit for the host as well
+        assert (await ana.expect("room", where=lambda m: m["room"] is None))["reason"] == "closed"
         # invite again, then the host removes the visiting pet
         await ana.request(t="visit_invite", user=bo.id)
         inv = await bo.expect("invite")
@@ -197,6 +199,7 @@ def test_visit_invite_flow_and_ending(server):
         await bo.expect("room", where=lambda m: m["room"])
         await ana.request(t="room_kick", user=bo.id)
         assert (await bo.expect("room", where=lambda m: m["room"] is None))["reason"] == "kicked"
+        assert (await ana.expect("room", where=lambda m: m["room"] is None))["reason"] == "closed"
         # end the visit: the room closes and a returning visitor is sent home
         await ana.request(t="visit_invite", user=bo.id)
         inv = await bo.expect("invite")

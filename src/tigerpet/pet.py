@@ -41,6 +41,13 @@ ONE_SHOT_STATES = {"blink", "look", "happy", "love", "wake", "stretch", "yawn", 
 MOVING_STATES = {"walk", "run", "chase"}
 AIR_STATES = {"jump", "fall"}
 
+# Animations added for online play fall back to the nearest classic one until a skin draws them.
+FALLBACK_ANIMATION = {
+    "wave": "happy", "cuddle": "love", "headbump": "happy", "groom": "scratch", "dance": "happy",
+    "playfight": "pounce", "kick": "pounce", "pull": "walk", "carry": "walk", "portal_in": "land",
+    "portal_out": "jump", "celebrate": "happy",
+}
+
 FRAME_MS_MOVING = 33      # ~30 Hz while something moves
 FRAME_MS_EFFECTS = 60     # emotes drift smoothly enough at ~16 Hz
 CURSOR_POLL_AWAKE = 300
@@ -100,6 +107,10 @@ class PetController:
         self.ball_finished_at: float | None = None
         self.play_step = "approach"
         self.swiped = False
+        # Puppet mode: while an online activity scripts this pet, the server's pose is shown
+        # instead of the local behaviour. Nothing here runs in offline mode.
+        self.puppet = False
+        self.quiet = False        # shared quiet activities (movie, pomodoro): no wandering
         self.set_size(settings.size)
 
     # ------------------------------------------------------------------ setup
@@ -188,12 +199,44 @@ class PetController:
         idle = self.profile()["idle_s"]
         self.enter("idle", now, self.rng.uniform(*idle))
 
+    # ---------------------------------------------------------------- puppet
+    def set_puppet(self, x: float, y_above_floor: float, facing: int, anim: str, now: float) -> None:
+        """Show a server-given pose: feet at ``x`` (screen px), ``y_above_floor`` px up."""
+        screen = self.world.screen_at(x, self.body.y - 1)
+        if not self.puppet:
+            self.puppet = True
+            self.ball = None
+            self.effects = [e for e in self.effects if not e.sticky]
+        self.body.x = self.world.clamp_x(screen, x, self.body.half_width)
+        self.body.y = screen.bottom - y_above_floor
+        self.body.vx = self.body.vy = 0.0
+        self.body.on_ground = y_above_floor <= 0.5
+        self.state = "puppet"
+        if facing != self.facing:
+            self.facing = 1 if facing > 0 else -1
+            self.dirty = True
+        name = anim if self.skin.has(anim) else FALLBACK_ANIMATION.get(anim, "idle")
+        if self.animator.play(self.skin.animations[name], now):
+            self.dirty = True
+
+    def release_puppet(self, now: float) -> None:
+        """Hand control back to the local behaviour (the pet keeps its place)."""
+        if not self.puppet:
+            return
+        self.puppet = False
+        self.body.y = self.world.screen_at(self.body.x, self.body.y - 1).bottom
+        self.body.on_ground = True
+        self.enter("idle", now, 2)
+
     # ----------------------------------------------------------------- tick
     def tick(self, now: float) -> None:
         dt = 0.0 if self.last_tick is None else min(0.1, max(0.0, (now - self.last_tick) / 1000.0))
         self.last_tick = now
         if self.animator.update(now):
             self.dirty = True
+        if self.puppet:
+            self._update_effects(now, dt)
+            return
         self._update_state(now, dt)
         self._update_ball(now, dt)
         self._update_effects(now, dt)
@@ -321,6 +364,9 @@ class PetController:
                 and self.user_idle_ms >= self.settings.inactivity_minutes * 60_000)
 
     def _choose_from_idle(self, now: float) -> None:
+        if self.quiet:
+            self._go(self.rng.choices(["idle", "sit", "lie", "blink"], [3, 4, 3, 1])[0], now)
+            return
         if self._user_away():
             self._go("lie", now)
             return
@@ -652,7 +698,7 @@ class PetController:
         return self.animator.name or "idle", self.animator.index, mirrored
 
     def needs_fast_ticks(self) -> bool:
-        return (self.state in MOVING_STATES or self.state in AIR_STATES or self.state == "pounce"
+        return (self.puppet or self.state in MOVING_STATES or self.state in AIR_STATES or self.state == "pounce"
                 or self.state == "play" or self.ball is not None)
 
     def next_wakeup_ms(self, now: float) -> float:

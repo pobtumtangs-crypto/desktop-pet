@@ -535,6 +535,9 @@ class Hub:
         if not room.members:
             self._destroy_room(room)
             return
+        if room.kind == "visit" and room.host != uid and set(room.members) <= {room.host}:
+            self._close_room(room, "closed")         # the last visitor went home: the visit is over
+            return
         if room.host == uid:
             if room.kind == "visit":                 # the desktop's owner left: the visit ends
                 self._close_room(room, "closed")

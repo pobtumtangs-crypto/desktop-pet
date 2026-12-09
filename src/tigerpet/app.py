@@ -81,6 +81,8 @@ class TigerPetApp:
 
         self.user_hidden = False
         self.fs_hidden = False
+        self.away = False          # visiting a friend: our pet is shown on their stage, not here
+        self.mp = None             # MultiplayerController, created only once online play is opted into
         self.scale = 1
         self.dpr = 1.0
         self.unit = 1.0
@@ -147,6 +149,27 @@ class TigerPetApp:
         self.window.show()
         self._apply_fullscreen_timer()
         self._schedule()
+        if self.settings.mp_enabled:
+            self.ensure_mp().autoconnect()
+
+    # ------------------------------------------------------------ online play
+    def ensure_mp(self):
+        """Create the online-play controller on first use (nothing online is loaded before that)."""
+        if self.mp is None:
+            from tigerpet.mp import MultiplayerController
+            self.mp = MultiplayerController(self)
+        return self.mp
+
+    def open_online(self) -> None:
+        from tigerpet.ui.mp_window import show_online_window
+        show_online_window(self)
+
+    def set_away(self, away: bool) -> None:
+        """Hide or show our pet's own window while it is visiting someone else's desktop."""
+        if away == self.away:
+            return
+        self.away = away
+        self._apply_visibility()
 
     # --------------------------------------------------------------- screens
     def _build_world(self) -> World:
@@ -360,6 +383,7 @@ class TigerPetApp:
             group2.addAction(act)
             act_menu.addAction(act)
         menu.addAction("Settings…", self.open_settings)
+        menu.addAction("Online…", self.open_online)
         menu.addSeparator()
         menu.addAction("Hide" if self.tray else "Hide for 10 minutes", self.hide_pet)
         menu.addAction("Quit", self.quit)
@@ -376,6 +400,7 @@ class TigerPetApp:
         self.tray_toggle = m.addAction("Hide", self.toggle_hidden)
         m.addAction("Summon", self.summon)
         m.addAction("Settings…", self.open_settings)
+        m.addAction("Online…", self.open_online)
         m.addSeparator()
         m.addAction("Quit", self.quit)
         self.tray_menu = m
@@ -422,6 +447,8 @@ class TigerPetApp:
             new = replace(new, skin=old.skin)
         self.settings = new
         self.pet.settings = new
+        if self.mp is not None:
+            self.mp.settings_changed(old, new)
         if new.skin != old.skin and self.pet.state in CALM_STATES and self.pet.body.on_ground:
             self.pet.enter("happy", self.now())  # say hello in the new fur
         if new.always_on_top != old.always_on_top:
@@ -499,7 +526,10 @@ class TigerPetApp:
         if self.tray:
             self.tray_toggle.setText("Show" if self.user_hidden else "Hide")
         if visible:
-            if not self.window.isVisible():
+            if self.away:
+                self.window.hide()  # the pet is on a friend's desktop; it keeps simulating unseen
+                self.ball_window.hide()
+            elif not self.window.isVisible():
                 now = self.now()
                 self.pet.last_tick = None
                 self.pet.animator.frame_started = now  # resume animations smoothly
@@ -551,6 +581,8 @@ class TigerPetApp:
         if getattr(self, "_down", False):
             return
         self._down = True
+        if self.mp is not None:
+            self.mp.shutdown()
         self.tick_timer.stop()
         self.fullscreen_timer.stop()
         self.save()
@@ -565,6 +597,7 @@ class TigerPetApp:
             "x": round(self.pet.body.x, 1), "y": round(self.pet.body.y, 1),
             "visible": self.window.isVisible(), "tray": bool(self.tray),
             "scale": self.scale, "dpr": self.dpr, "ticks": self.ticks,
+            "online": self.mp.status_info() if self.mp is not None else {"status": "off"},
         }
 
 
