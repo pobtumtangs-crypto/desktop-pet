@@ -28,6 +28,18 @@ Nothing below is claimed beyond the evidence listed.
 | macOS on a real Mac | **Untested** | Menu-bar icon, click-through, Spaces, fullscreen apps and Retina scaling have not been checked by a person. The app is unsigned (see docs/SIGNING.md) |
 | Windows on ARM, Linux arm64, BSDs | **Untested** | No builds are produced |
 
+### Online play (multiplayer)
+
+| What | Level | Evidence |
+| --- | --- | --- |
+| Server and protocol (rooms, friends, games, limits, restarts) | **Verified** on Linux | `tests/mp`: real sockets, multiple clients, eight-player room, invalid messages, rate limits, reconnection, server restart. The same tests run in CI on Linux, Windows and macOS (see the Actions tab for the current result) |
+| Desktop client, two real apps in a room, visits, games, portals | **Verified** on Linux X11 only | `tests/gui/test_gui_multiplayer.py` (real windows and X11 input, local server) |
+| Packaged Linux app signing in to a local server | **Verified** locally | `packaging/build.py --online-smoke` |
+| Packaged Windows / macOS apps connecting to a server | **CI launch** | The same `--online-smoke` runs in the package job on those runners; nobody has seen a Windows or macOS desktop show a friend's pet |
+| Native Wayland | **Untested** | Remote pets are drawn in a small framed panel instead of an overlay strip; that path has not been run |
+| Server Docker image | **CI launch** | The `server-image` CI job builds, starts and health-checks it. Not run locally (no Docker daemon in the dev environment) |
+| `wss://` through a TLS proxy | **Untested** | Client and server TLS handling are by-the-book but have not been run against a real certificate |
+
 The "CI launch" rows refer to the GitHub Actions workflow in
 `.github/workflows/build.yml`; each run's logs and packages are under the
 repository's *Actions* tab.

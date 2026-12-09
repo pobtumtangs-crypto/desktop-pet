@@ -281,6 +281,9 @@ def client_scenarios(base: str, seconds: float, bots_n: int = 7) -> dict:
         QTest.qWait(100)
         if ctl.state.in_room and len(ctl.state.room["members"]) >= bots_n + 1:
             break
+    members = len((ctl.state.room or {}).get("members", []))
+    if members < bots_n + 1:
+        raise SystemExit(f"expected {bots_n + 1} pets in the room, found {members}")
     out.append(sample(f"in a room with {bots_n} other pets", seconds))
     ctl.send({"t": "activity", "op": "start", "kind": "tag"})
     out.append(sample("playing tag (8 players)", seconds))
@@ -302,7 +305,14 @@ async def bot_helper(base: str, n: int, seconds: float) -> None:
         if group[0].room:
             break
         await asyncio.sleep(0.05)
-    print(group[0].room["code"], flush=True)
+    code = group[0].room["code"]
+    for b in group[1:]:
+        await b.send({"t": "room_join", "code": code})
+    for _ in range(100):
+        if all(b.room for b in group[1:]):
+            break
+        await asyncio.sleep(0.05)
+    print(code, flush=True)
     await asyncio.gather(*[b.walk(seconds) for b in group])
 
 
@@ -315,6 +325,8 @@ def main() -> int:
     ap.add_argument("--json")
     ap.add_argument("--skip-client", action="store_true")
     ap.add_argument("--max-rooms", type=int, default=25)
+    ap.add_argument("--only-client", action="store_true",
+                    help="re-run just the desktop-client scenarios and keep the server results in --json")
     args = ap.parse_args()
     results: dict = {"machine": {"platform": platform.platform(), "python": platform.python_version(),
                                  "cpus": os.cpu_count(), "display": os.environ.get("DISPLAY"),
@@ -326,6 +338,9 @@ def main() -> int:
         try:
             plan = [(1, 8, None, 0, 0), (1, 8, "tag", 0, 0), (1, 8, None, 40, 20),
                     (10, 8, None, 0, 0), (10, 8, "tag", 0, 0), (args.max_rooms, 8, None, 0, 0)]
+            if args.only_client and args.json and Path(args.json).exists():
+                results = json.loads(Path(args.json).read_text())
+                plan = []
             for rooms, per, game, delay, jitter in plan:
                 r = asyncio.run(server_scenario(base, server.pid, rooms, per, args.seconds, game, delay, jitter))
                 results["server"].append(r)

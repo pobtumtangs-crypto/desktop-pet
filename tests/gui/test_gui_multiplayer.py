@@ -150,7 +150,12 @@ def test_pets_follow_each_other_across_different_display_sizes(live, make_online
     a, b = together(live, make_online_app)
     b.pet.set_world(World([Rect(0, 0, 1280, 720, "small")]))
     b.pet.place(640.0, "small")
-    assert wait_for(lambda: abs(a.mp.state.sample(time.monotonic()).get(b.mp.state.you["id"]).x - 300.0) < 6, 6000)
+
+    def seen_x():
+        pose = a.mp.state.sample(time.monotonic()).get(b.mp.state.you["id"])
+        return pose.x if pose is not None else -1000.0       # not in the room's snapshots yet
+
+    assert wait_for(lambda: abs(seen_x() - 300.0) < 6, 6000), seen_x()
 
 
 def test_visit_hides_the_guests_pet_and_return_home_brings_it_back(live, make_online_app):
@@ -171,7 +176,11 @@ def test_visit_hides_the_guests_pet_and_return_home_brings_it_back(live, make_on
     assert wait_for(lambda: a.mp.stage is not None and any(i.label == "Ana" for i in a.mp.stage.items), 5000)
     # the guest keeps simulating its own pet, which keeps feeding the host
     a.pet.body.x += 100
-    assert wait_for(lambda: abs(b.mp.state.sample(time.monotonic()).get(a.mp.state.you["id"]).x
+    def guest_x_on_host():
+        pose = b.mp.state.sample(time.monotonic()).get(a.mp.state.you["id"])
+        return pose.x if pose is not None else -1000.0
+
+    assert wait_for(lambda: abs(guest_x_on_host()
                                 - (a.pet.body.x - a.pet.world.screens[0].left) / a.pet.world.screens[0].w * 600.0) < 8, 4000)
     a.mp.return_home()
     assert wait_for(lambda: not a.mp.state.in_room and not a.away and a.window.isVisible(), 4000)

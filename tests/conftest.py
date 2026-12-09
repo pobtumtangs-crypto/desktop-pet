@@ -49,3 +49,8 @@ def run(pet, start, end, step=None):
         pet.tick(t)
         t += step if step else pet.next_wakeup_ms(t)
     return t
+
+
+# Fixtures for the multiplayer tests (tests/mp is on the pytest pythonpath). They live in a module with its own
+# name because two files called conftest.py would collide there.
+from mp_fixtures import make_server, server  # noqa: E402,F401

@@ -220,7 +220,48 @@ exit. RSS stayed flat between 63.1 and 64.0 MB
 
 ## Online performance
 
-PERF_PLACEHOLDER
+Measured with `tools/measure_multiplayer.py` (20 s per scenario), Linux, a 4-CPU container,
+Python 3.13. The server runs as its own process; scripted bots connect over **real WebSockets on
+loopback**, so there is **no real network delay** in these numbers. Everything (server, bots, and the
+desktop app) shares one machine. Raw results: [docs/mp_perf_results.json](docs/mp_perf_results.json).
+
+**Server** (CPU is a share of one core; RSS is the server process):
+
+| Scenario | Latency p50 / p95 / p99 | Snapshots per client | Down / up per client | CPU | RSS |
+| --- | --- | --- | --- | --- | --- |
+| 1 room, 8 players | 67 / 99 / 102 ms | 9.8 / s | 5.6 / 0.6 KB/s | 2.0 % | 50 MB |
+| 1 room, 8 players, + simulated 40 ms ± 20 ms each way | 137 / 186 / 200 ms | 9.8 / s | 5.6 / 0.4 KB/s | 2.7 % | 51 MB |
+| 10 rooms, 80 connections | 51 / 100 / 104 ms | 9.7 / s | 5.6 / 0.6 KB/s | 9.0 % | 57 MB |
+| 25 rooms, 200 connections | 70 / 106 / 114 ms | 9.6 / s | 5.5 / 0.6 KB/s | 24.4 % | 73 MB |
+| 10 rooms playing tag | (see below) | 9.7 / s | 8.5 / 0.6 KB/s | 10.1 % | 60 MB |
+
+Latency means: one bot changes its pet's position, and another bot in the room sees that position
+in a snapshot. It includes the server's 10 Hz snapshot interval (up to 100 ms by design), so a
+~50-100 ms floor is expected; it is not network time. The simulated-delay row adds a client-side
+artificial delay and jitter in the bots; it models a slow link but is **not** a real WAN. In games the
+server scripts the pets' movement, so that probe sees too few samples to report percentiles
+(tag: median ~48-57 ms from 10-100 samples).
+
+**Desktop app** (the real TigerPet in this process; CPU share of one core, RSS of the app):
+
+| Scenario | CPU | RSS |
+| --- | --- | --- |
+| Online play off | 1.05 % | 77 MB |
+| Online, not in a room | 1.5 % | 82 MB |
+| In a room with 7 other pets | 8.5 % | 97 MB |
+| Playing tag, 8 players | 8.4 % | 97 MB |
+
+The offline baseline here (1.05 %) is higher than the 0.58 % in [Performance](#performance)
+because this harness polls from inside the app process and shares the CPU with the server and 7
+bots; compare rows with each other, not with the table above. The room cost is mostly drawing
+seven extra animated pets at ~30 fps on a software-rendered virtual X11 display; it is
+**not** measured on real graphics hardware, Windows or macOS.
+
+Also covered by tests rather than load figures: a full eight-player room and a ninth player being
+refused, reconnection after a dropped connection and after a server restart, rate limiting and
+invalid-message handling (`tests/mp`, 125+ tests, real sockets), two real desktop apps playing
+together on X11 (`tests/gui/test_gui_multiplayer.py`). Not measured: more than 200
+connections, a real internet link, long-running soak with online play.
 
 ## Project layout
 

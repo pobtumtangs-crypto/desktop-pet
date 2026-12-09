@@ -1,0 +1,181 @@
+{
+  "machine": {
+    "platform": "Linux-6.18.44-fc-v1422-x86_64-with-glibc2.39",
+    "python": "3.13.18",
+    "cpus": 4,
+    "display": ":99",
+    "note": "server, bots and client share one machine; latency excludes any real network"
+  },
+  "server": [
+    {
+      "rooms": 1,
+      "players_per_room": 8,
+      "connections": 8,
+      "game": "none",
+      "simulated_one_way_delay_ms": 0,
+      "simulated_jitter_ms": 0,
+      "seconds": 20.1,
+      "latency_ms": {
+        "samples": 197,
+        "p50": 66.8,
+        "p95": 99.0,
+        "p99": 101.6,
+        "max": 102.6
+      },
+      "snapshots_per_second_per_client": 9.83,
+      "down_kb_per_s_per_client": 5.58,
+      "up_kb_per_s_per_client": 0.57,
+      "server_cpu_percent_of_one_core": 2.0,
+      "server_rss_mb": 49.8
+    },
+    {
+      "rooms": 1,
+      "players_per_room": 8,
+      "connections": 8,
+      "game": "tag",
+      "simulated_one_way_delay_ms": 0,
+      "simulated_jitter_ms": 0,
+      "seconds": 20.1,
+      "latency_ms": {
+        "samples": 10,
+        "p50": 56.6,
+        "p95": 56.8,
+        "p99": 56.8,
+        "max": 56.8
+      },
+      "snapshots_per_second_per_client": 9.83,
+      "down_kb_per_s_per_client": 8.62,
+      "up_kb_per_s_per_client": 0.57,
+      "server_cpu_percent_of_one_core": 2.0,
+      "server_rss_mb": 50.3
+    },
+    {
+      "rooms": 1,
+      "players_per_room": 8,
+      "connections": 8,
+      "game": "none",
+      "simulated_one_way_delay_ms": 40,
+      "simulated_jitter_ms": 20,
+      "seconds": 20.1,
+      "latency_ms": {
+        "samples": 141,
+        "p50": 137.2,
+        "p95": 186.2,
+        "p99": 200.4,
+        "max": 217.3
+      },
+      "snapshots_per_second_per_client": 9.78,
+      "down_kb_per_s_per_client": 5.56,
+      "up_kb_per_s_per_client": 0.41,
+      "server_cpu_percent_of_one_core": 2.7,
+      "server_rss_mb": 50.7
+    },
+    {
+      "rooms": 10,
+      "players_per_room": 8,
+      "connections": 80,
+      "game": "none",
+      "simulated_one_way_delay_ms": 0,
+      "simulated_jitter_ms": 0,
+      "seconds": 20.1,
+      "latency_ms": {
+        "samples": 1804,
+        "p50": 51.1,
+        "p95": 99.9,
+        "p99": 103.9,
+        "max": 105.9
+      },
+      "snapshots_per_second_per_client": 9.74,
+      "down_kb_per_s_per_client": 5.55,
+      "up_kb_per_s_per_client": 0.57,
+      "server_cpu_percent_of_one_core": 9.0,
+      "server_rss_mb": 56.7
+    },
+    {
+      "rooms": 10,
+      "players_per_room": 8,
+      "connections": 80,
+      "game": "tag",
+      "simulated_one_way_delay_ms": 0,
+      "simulated_jitter_ms": 0,
+      "seconds": 20.1,
+      "latency_ms": {
+        "samples": 100,
+        "p50": 48.4,
+        "p95": 56.1,
+        "p99": 56.5,
+        "max": 56.5
+      },
+      "snapshots_per_second_per_client": 9.72,
+      "down_kb_per_s_per_client": 8.52,
+      "up_kb_per_s_per_client": 0.57,
+      "server_cpu_percent_of_one_core": 10.1,
+      "server_rss_mb": 60.2
+    },
+    {
+      "rooms": 25,
+      "players_per_room": 8,
+      "connections": 200,
+      "game": "none",
+      "simulated_one_way_delay_ms": 0,
+      "simulated_jitter_ms": 0,
+      "seconds": 20.1,
+      "latency_ms": {
+        "samples": 4437,
+        "p50": 69.5,
+        "p95": 105.7,
+        "p99": 114.3,
+        "max": 136.4
+      },
+      "snapshots_per_second_per_client": 9.58,
+      "down_kb_per_s_per_client": 5.45,
+      "up_kb_per_s_per_client": 0.57,
+      "server_cpu_percent_of_one_core": 24.4,
+      "server_rss_mb": 73.0
+    }
+  ],
+  "client": {
+    "results": [
+      {
+        "scenario": "offline (online play off)",
+        "seconds": 20.0,
+        "cpu_percent_of_one_core": 1.05,
+        "rss_mb": 76.7,
+        "peak_rss_mb": 76.7,
+        "threads": 3
+      },
+      {
+        "scenario": "online, not in a room",
+        "seconds": 20.0,
+        "cpu_percent_of_one_core": 1.5,
+        "rss_mb": 82.4,
+        "peak_rss_mb": 82.4,
+        "threads": 4
+      },
+      {
+        "scenario": "in a room with 7 other pets",
+        "seconds": 20.0,
+        "cpu_percent_of_one_core": 8.48,
+        "rss_mb": 96.9,
+        "peak_rss_mb": 96.9,
+        "threads": 4
+      },
+      {
+        "scenario": "playing tag (8 players)",
+        "seconds": 20.0,
+        "cpu_percent_of_one_core": 8.39,
+        "rss_mb": 97.0,
+        "peak_rss_mb": 97.0,
+        "threads": 4
+      }
+    ],
+    "final_status": {
+      "status": "online",
+      "in_room": true,
+      "members": 8,
+      "latency_ms": 1.2,
+      "bytes_in": 249977,
+      "bytes_out": 22066
+    }
+  }
+}
