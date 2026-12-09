@@ -70,8 +70,12 @@ http and keys, no server to point at) and too cluttered (five tabs, most of them
 - **All scenes are available from the start**, cuddle included. Friendship levels stay as a
   fun label and still choose *which* scenes are likelier (closer friends cuddle and groom more),
   but no longer lock anything.
+- **Greeting is animal-like, not a wave** (Ben): the two pets walk up face to face, touch noses,
+  then rub heads/cheeks together a few times (a new `nuzzle` animation for all five animals, head
+  lowered and tilted, rubbing up and down), then step back. The paw-wave stays only as an emote and a
+  right-click choice, and is no longer something pets do to each other on their own.
 - New scene: **run together** (the pair runs side by side across the floor and stops together).
-  Existing: greet, wave, head-bump, groom, share food, dance, play-fight, cuddle, follow, chase, copy.
+  Other scenes kept: head-bump, groom, share food, dance, play-fight, cuddle, follow, chase, copy.
 - Group activities the pets do together stay (group sleep, group dance, celebrate), started from
   the right-click menu or Online window.
 
@@ -170,4 +174,5 @@ Bump the protocol version so old clients get a clear "please update" message.
 - Discovery reveals only "Ben's playdate", not who is in it.
 - Friendship levels stop locking scenes but still flavour them.
 - Friends' pets become right-clickable (not draggable).
+- The autonomous "wave" scene is dropped (waving isn't animal-like); waving stays as an emote.
 - Server libraries ship in every desktop package.
