@@ -28,8 +28,10 @@ def test_multi_monitor_bounds(tmp_path):
          "logicalBaseDpi": 96, "dpr": 2},
     ]}))
     probe = ROOT / "tests" / "gui" / "multi_screen_probe.py"
-    out = subprocess.run([sys.executable, str(probe)], capture_output=True, text=True, timeout=60,
+    out = subprocess.run([sys.executable, "-X", "faulthandler", str(probe)], capture_output=True,
+                         text=True, timeout=60,
                          env={**os.environ, "QT_QPA_PLATFORM": f"offscreen:configfile={conf}",
+                              "QT_FORCE_STDERR_LOGGING": "1", "PYTHONUNBUFFERED": "1",
                               "TIGERPET_CONFIG_DIR": str(tmp_path / "cfg")})
     assert out.returncode == 0, out.stderr + out.stdout
     result = json.loads(out.stdout.strip().splitlines()[-1])

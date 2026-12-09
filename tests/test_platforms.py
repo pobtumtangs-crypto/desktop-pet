@@ -29,7 +29,11 @@ def test_generic_fallback_is_safe():
 
 def test_launch_command_from_source():
     cmd = launch_command()
-    assert cmd[0] == sys.executable and cmd[1:] == ["-m", "tigerpet"]
+    assert cmd[1:] == ["-m", "tigerpet"]
+    if sys.platform == "win32":  # pythonw.exe, so autostart does not open a console window
+        assert cmd[0].lower().endswith("pythonw.exe")
+    else:
+        assert cmd[0] == sys.executable
 
 
 def test_launch_command_frozen(monkeypatch):
