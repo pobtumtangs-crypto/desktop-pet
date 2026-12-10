@@ -84,8 +84,10 @@ class Responder:
                 data, addr = self.sock.recvfrom(64)
             except socket.timeout:
                 continue
-            except OSError:
-                break
+            except OSError:                                  # Windows: oversized or bounced datagram
+                if self._stop.is_set():
+                    break
+                continue
             if data != QUERY:
                 continue
             now = time.monotonic()
@@ -126,8 +128,10 @@ def scan(timeout: float = 1.5, port: int = PORT, targets: list[str] | None = Non
             s.settimeout(left)
             try:
                 data, addr = s.recvfrom(MAX_ANSWER + 1)
-            except (socket.timeout, OSError):
+            except socket.timeout:
                 break
+            except OSError:                                  # Windows: an earlier query bounced
+                continue
             parsed = _parse(data)
             if parsed:
                 found.setdefault((addr[0], parsed[1]), Found(parsed[0], addr[0], parsed[1]))

@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import socket
 import threading
+import time
 
 import pytest
 
@@ -209,3 +210,41 @@ def test_a_port_that_just_ended_a_playdate_counts_as_free():
     cli.close()
     srv.close()
     assert _port_free(port)
+
+
+class _FlakySocket(socket.socket):
+    """A socket whose first receive fails the way Windows reports an oversized or bounced datagram."""
+
+    def __init__(self, *a, **kw):
+        super().__init__(*a, **kw)
+        self._failed = False
+
+    def recvfrom(self, n):
+        if not self._failed:
+            self._failed = True
+            raise ConnectionResetError(10054, "An existing connection was forcibly closed by the remote host")
+        return super().recvfrom(n)
+
+
+def test_responder_keeps_answering_after_a_windows_receive_error(monkeypatch):
+    lp = free_udp_port()
+    with monkeypatch.context() as m:
+        m.setattr(discovery.socket, "socket", _FlakySocket)
+        r = discovery.Responder("Mia", 8765, listen_port=lp, bind="127.0.0.1").start()
+    try:
+        time.sleep(0.1)
+        assert discovery.scan(timeout=0.6, port=lp, targets=["127.0.0.1"])
+    finally:
+        r.stop()
+
+
+def test_scan_keeps_listening_after_a_windows_receive_error(monkeypatch):
+    lp = free_udp_port()
+    r = discovery.Responder("Mia", 8765, listen_port=lp, bind="127.0.0.1").start()
+    try:
+        with monkeypatch.context() as m:
+            m.setattr(discovery.socket, "socket", _FlakySocket)
+            found = discovery.scan(timeout=0.6, port=lp, targets=["127.0.0.1"])
+    finally:
+        r.stop()
+    assert found == [discovery.Found("Mia", "127.0.0.1", 8765)]
