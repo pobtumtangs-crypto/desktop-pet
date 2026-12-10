@@ -688,7 +688,7 @@ class MultiplayerWindow(QWidget):
         self.name_label.setText(s.name)
         ok, why = self._can_host
         self.start_btn.setEnabled(ok)
-        self.start_reason.setText("" if ok else f"Starting a playdate isn't available here: {why}.")
+        self.start_reason.setText("" if ok else f"Starting a playdate isn't available here: {why.rstrip('.')}.")
         self.start_reason.setVisible(not ok)
         self.notice.setVisible(bool(self.notice.text()))
         if page == "playdate":

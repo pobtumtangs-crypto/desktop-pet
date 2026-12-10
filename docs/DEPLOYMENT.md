@@ -1,9 +1,13 @@
 # Running a TigerPet server
 
 The server is a small FastAPI/uvicorn app (`src/tigerpet_server`) with a SQLite
-file for accounts and friendships. Rooms and games live in memory. It needs
+file for accounts and friendships. Rooms live in memory. It needs
 Python 3.11+ (or Docker) and nothing else: no external database, no cloud
 service, no AI. It does not import Qt or the desktop client.
+
+**Most people do not need this.** A playdate (Online… → Start a playdate) runs this same server
+inside the app for as long as the playdate lasts; see [MULTIPLAYER.md](MULTIPLAYER.md). Run your
+own only for an always-on server a group shares, for example across the internet.
 
 **Hosting requirements:** measured on one CPU core, 8 pets in a room cost the
 server roughly 2 % of a core and 50 MB; see [mp_perf_results.json](mp_perf_results.json)
@@ -19,7 +23,9 @@ PYTHONPATH=src python -m tigerpet_server --host 127.0.0.1 --port 8765
 # or, after `pip install -e .[server]`:  tigerpet-server
 ```
 
-Then in TigerPet: Online… → Settings → server `http://localhost:8765`. To try it
+Then in TigerPet: Online… → ⚙ Settings → **Advanced** → server `http://localhost:8765` →
+**Connect** (the key box is for servers started with `TIGERPET_REGISTRATION_KEY`). The Online window
+then offers **Start a room** and **Join room** with a room code. To try it
 with two pets on one machine, run a second copy with another settings folder:
 `TIGERPET_CONFIG_DIR=/tmp/pet2 python -m tigerpet --no-single-instance`.
 
@@ -150,5 +156,5 @@ backup from cron or a systemd timer, and copy it off the machine.
   carries a version number; clients on a different version are told.
 - Logs go to stdout: uvicorn's request lines (client address, path) and startup messages. The
   server code itself does not log secrets, chat text or positions.
-- Users can delete their own account and data from the Settings tab.
+- Users can delete their own account and data under Online → ⚙ Settings → Delete my online data.
 - Security limitations of the design are listed in [MULTIPLAYER.md](MULTIPLAYER.md).

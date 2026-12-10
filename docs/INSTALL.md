@@ -85,8 +85,8 @@ here; browsers cannot do this either.
 | Settings, online account key, photos | `%APPDATA%\TigerPet` | `~/Library/Application Support/TigerPet` | `~/.config/tigerpet` |
 
 Uninstalling does not touch it. To delete everything TigerPet ever stored,
-first use *Online… → Settings → Delete my online account and data* (if you
-used online play), then delete that folder.
+first use *Online… → ⚙ Settings → Delete my online data* (if you
+used playdates), then delete that folder.
 
 ## Updating
 
@@ -95,5 +95,6 @@ settings), or download the new package.
 
 ## Playing with friends
 
-Online play is optional and off by default. See [MULTIPLAYER.md](MULTIPLAYER.md)
-for how to use it and [DEPLOYMENT.md](DEPLOYMENT.md) to run your own server.
+Playdates are optional: nothing uses the network until you start or join one. See
+[MULTIPLAYER.md](MULTIPLAYER.md) for how they work and [DEPLOYMENT.md](DEPLOYMENT.md) to run an
+always-on server for a group.

@@ -11,7 +11,7 @@ same style with the same 25 animations.
 ![TigerPet poses: white tiger, bunny, red fox, grey wolf and capybara](docs/preview.png)
 
 - Plain Python + PySide6 (Qt). Fully offline by default: no network access, no accounts, no AI or external APIs.
-- Optional **online play** with friends (off until you turn it on, see below).
+- Optional **playdates**: your pet and a friend's pet hang out together on both desktops (see below).
 - Pixel-perfect: art is drawn at 32 x 32 and only ever scaled by whole numbers,
   nearest-neighbour, also on HiDPI screens.
 - Light: about 0.4–0.7 % of one CPU core while active and ~78 MB RSS in our
@@ -53,22 +53,25 @@ Without a compositor (picom, KWin, Mutter, ...) X11 cannot draw transparent
 windows, so the tiger would sit on a black box. Every mainstream desktop
 environment runs one already.
 
-## Online play (optional)
+## Playdates (optional online play)
 
-Turn it on under right-click → **Online…** and your pet can meet friends' pets:
-friend codes and requests, private rooms of up to eight, visits to each other's
-desktops through a pixel-art portal, pets that cuddle, nuzzle and play with each
-other on their own, shared Pomodoro / movie / group activities, emotes, short messages
-and gifts. It is **off by default**; the pet works fully offline without it, and
-only the pet's position, animation and name ever leave your computer, never
-screenshots, files, keystrokes or raw mouse input.
+Have a friend on the same Wi-Fi? Right-click the pet → **Online…** → **Start a playdate**.
+TigerPet shows a 6-letter code; your friend presses **Join a playdate**, picks your playdate from
+the list and types the code (or pastes the invite link you sent them). Your pets now share both
+desktops and live together on their own: they touch noses and rub heads when they meet, cuddle,
+groom, run side by side, play-fight, nap and dance together. Right-click any pet to ask for
+something (**Play with ▸ Mia ▸ Cuddle**), send a heart (**Say**) or a little gift (**Give**).
 
-- How to use it, privacy and security limits: [docs/MULTIPLAYER.md](docs/MULTIPLAYER.md)
-- Run your own server (local, Docker, HTTPS/WSS, backup/restore): [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
-- Server on your machine in one line: `pip install -r requirements-server.txt && PYTHONPATH=src python -m tigerpet_server`
+- No server to set up, no address to type: "Start" runs a small server inside the app, only
+  while the playdate is open. **End playdate** stops it for everyone.
+- Friends need to be on the same Wi-Fi (or the same Tailscale/VPN network). The code is what lets
+  someone in; being on the network only shows that a playdate exists.
+- Nothing from your screen, files or keyboard is ever shared: only names, the animal, and where your
+  pet is and what it is doing. With no playdate, TigerPet does not use the network at all.
 
-Measured on the server side (details and caveats in [Online performance](#online-performance)):
-the numbers come from real WebSocket clients on one machine, so they exclude real network delay.
+How it works, privacy and limits: [docs/MULTIPLAYER.md](docs/MULTIPLAYER.md). People who want an
+always-on server for a group can still run one ([docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)) and
+connect under Online → ⚙ Settings → Advanced.
 
 ## Playing with it
 
@@ -90,10 +93,11 @@ moves.
 
 ### Right-click menu and tray
 
-Right-clicking the tiger opens **Pet**, **Play**, **Rename…**, **Animal**
+Right-clicking the tiger opens **Pet**, **Play** (in a playdate also **Play with**, **Say** and
+**Give**), **Rename…**, **Animal**
 (White Tiger, Bunny, Red Fox, Grey Wolf, Capybara), **Size**
 (32, 64, 96, 128 px), **Activity** (lazy, balanced, energetic),
-**Settings…**, **Hide** and **Quit**. The tray icon's menu has
+**Settings…**, **Online…**, **Hide** and **Quit**. The tray icon's menu has
 **Hide/Show**, **Summon** (bring the tiger to the screen your mouse is on),
 **Settings…** and **Quit**; clicking the tray icon toggles the tiger.
 
@@ -162,9 +166,9 @@ python packaging/build.py --smoke     # build, archive, then launch it for 3 s
 
 | OS | Output in `dist/` |
 | --- | --- |
-| Windows | `TigerPet-1.1.0-windows-x64.zip` with a single `TigerPet.exe` |
-| macOS | `TigerPet-1.1.0-macos-<arch>.zip` with `TigerPet.app` (menu-bar app, no Dock icon) |
-| Linux | `TigerPet-1.1.0-linux-x64.tar.gz`, a portable folder; run `TigerPet/TigerPet` |
+| Windows | `TigerPet-1.2.0-windows-x64.zip` with a single `TigerPet.exe` |
+| macOS | `TigerPet-1.2.0-macos-<arch>.zip` with `TigerPet.app` (menu-bar app, no Dock icon) |
+| Linux | `TigerPet-1.2.0-linux-x64.tar.gz`, a portable folder; run `TigerPet/TigerPet` |
 
 PyInstaller does not cross-compile: each package is built on its own OS.
 GitHub Actions ([.github/workflows/build.yml](.github/workflows/build.yml))
@@ -219,7 +223,7 @@ exit. RSS stayed flat between 63.1 and 64.0 MB
 
 ## Online performance
 
-Measured with `tools/measure_multiplayer.py` (20 s per scenario), Linux, a 4-CPU container,
+Measured with `tools/measure_multiplayer.py` for 1.2.0 (20 s per scenario), Linux, a 4-CPU container,
 Python 3.13. The server runs as its own process; scripted bots connect over **real WebSockets on
 loopback**, so there is **no real network delay** in these numbers. Everything (server, bots, and the
 desktop app) shares one machine. Raw results: [docs/mp_perf_results.json](docs/mp_perf_results.json).
@@ -228,39 +232,44 @@ desktop app) shares one machine. Raw results: [docs/mp_perf_results.json](docs/m
 
 | Scenario | Latency p50 / p95 / p99 | Snapshots per client | Down / up per client | CPU | RSS |
 | --- | --- | --- | --- | --- | --- |
-| 1 room, 8 players | 67 / 99 / 102 ms | 9.8 / s | 5.6 / 0.6 KB/s | 2.0 % | 50 MB |
-| 1 room, 8 players, + simulated 40 ms ± 20 ms each way | 137 / 186 / 200 ms | 9.8 / s | 5.6 / 0.4 KB/s | 2.7 % | 51 MB |
-| 10 rooms, 80 connections | 51 / 100 / 104 ms | 9.7 / s | 5.6 / 0.6 KB/s | 9.0 % | 57 MB |
-| 25 rooms, 200 connections | 70 / 106 / 114 ms | 9.6 / s | 5.5 / 0.6 KB/s | 24.4 % | 73 MB |
-| 10 rooms playing tag | (see below) | 9.7 / s | 8.5 / 0.6 KB/s | 10.1 % | 60 MB |
+| 1 room, 8 players | 33 / 90 / 92 ms | 9.8 / s | 5.6 / 0.6 KB/s | 1.5 % | 50 MB |
+| 1 room, 8 players, group dance | (see below) | 9.9 / s | 6.2 / 0.6 KB/s | 2.0 % | 51 MB |
+| 1 room, 8 players, + simulated 40 ms ± 20 ms each way | 138 / 188 / 201 ms | 9.8 / s | 5.6 / 0.4 KB/s | 1.9 % | 51 MB |
+| 10 rooms, 80 connections | 57 / 100 / 103 ms | 9.8 / s | 5.6 / 0.6 KB/s | 8.1 % | 57 MB |
+| 10 rooms, all dancing together | (see below) | 9.8 / s | 6.1 / 0.6 KB/s | 7.8 % | 61 MB |
+| 25 rooms, 200 connections | 56 / 102 / 107 ms | 9.7 / s | 5.5 / 0.6 KB/s | 18.6 % | 74 MB |
 
 Latency means: one bot changes its pet's position, and another bot in the room sees that position
 in a snapshot. It includes the server's 10 Hz snapshot interval (up to 100 ms by design), so a
 ~50-100 ms floor is expected; it is not network time. The simulated-delay row adds a client-side
-artificial delay and jitter in the bots; it models a slow link but is **not** a real WAN. In games the
-server scripts the pets' movement, so that probe sees too few samples to report percentiles
-(tag: median ~48-57 ms from 10-100 samples).
+artificial delay and jitter in the bots; it models a slow link but is **not** a real WAN. During a
+group activity the server scripts the pets' movement, so that probe sees too few samples to report
+percentiles (group dance: median ~43-80 ms from 11-100 samples).
 
 **Desktop app** (the real TigerPet in this process; CPU share of one core, RSS of the app):
 
 | Scenario | CPU | RSS |
 | --- | --- | --- |
-| Online play off | 1.05 % | 77 MB |
-| Online, not in a room | 1.5 % | 82 MB |
-| In a room with 7 other pets | 8.5 % | 97 MB |
-| Playing tag, 8 players | 8.4 % | 97 MB |
+| Online play off | 0.8 % | 92 MB |
+| Online, not in a room | 1.65 % | 93 MB |
+| In a room with 7 other pets | 8.6 % | 105 MB |
+| Group dance, 8 pets | 7.6 % | 105 MB |
 
-The offline baseline here (1.05 %) is higher than the 0.58 % in [Performance](#performance)
+The offline baseline here (0.8 %) is higher than the 0.58 % in [Performance](#performance)
 because this harness polls from inside the app process and shares the CPU with the server and 7
 bots; compare rows with each other, not with the table above. The room cost is mostly drawing
 seven extra animated pets at ~30 fps on a software-rendered virtual X11 display; it is
-**not** measured on real graphics hardware, Windows or macOS.
+**not** measured on real graphics hardware, Windows or macOS. These figures are for a separate
+server process; a playdate host runs the same server inside the app, so add the server's share to
+the host's app.
 
 Also covered by tests rather than load figures: a full eight-player room and a ninth player being
 refused, reconnection after a dropped connection and after a server restart, rate limiting and
-invalid-message handling (`tests/mp`, 125+ tests, real sockets), two real desktop apps playing
-together on X11 (`tests/gui/test_gui_multiplayer.py`). Not measured: more than 200
-connections, a real internet link, long-running soak with online play.
+invalid-message handling (`tests/mp`, 140+ tests, real sockets), and two real desktop apps
+starting and joining a playdate, asking each other's pets to cuddle and ending it, on X11
+(`tests/gui/test_gui_playdate.py`, `test_gui_online_window.py`, `test_gui_multiplayer.py`). Not
+measured: more than 200 connections, two physical computers on a real Wi-Fi, long-running soak
+with a playdate open.
 
 ## Project layout
 
@@ -275,9 +284,9 @@ src/tigerpet/
   ui/                      Qt windows, sprite drawing, settings dialog
   app.py                   wires it all together: timer, menus, tray, command line
   assets/skins/<animal>/   frames and skin.json for each animal
-  net/, mp.py, ui/stage.py, ui/mp_window.py, ui/game_panel.py   online-play client (opt-in)
-src/tigerpet_net/          protocol, game and social rules shared by client and server (no Qt)
-src/tigerpet_server/       the multiplayer server (FastAPI + SQLite); never imports the client
+  net/, mp.py, ui/stage.py, ui/mp_window.py, ui/online_settings.py   playdates (opt-in)
+src/tigerpet_net/          protocol, social scenes and activities shared by client and server (no Qt)
+src/tigerpet_server/       the playdate server (FastAPI + SQLite), run inside the app or on its own
 tools/build_sprites.py     regenerates every sprite from code (see ASSETS.md)
 packaging/                 PyInstaller spec, build script, icons
 ```
@@ -312,9 +321,10 @@ markings and colours. Contact sheets of every frame are in
 - Native Wayland runs in stationary mode, as described above.
 - Packages are unsigned.
 - Windows and macOS have only been exercised in CI. See COMPATIBILITY.md.
-- Online play: see "Security model and honest limitations" in docs/MULTIPLAYER.md. Notably, no
-  end-to-end encryption, bearer-key accounts, one server process, and it has been run for real
-  only on Linux; Windows and macOS clients are unit-tested in CI but not seen working with a server.
+- Playdates: see "Honest limitations" in docs/MULTIPLAYER.md. Notably they need the same Wi-Fi or
+  a VPN, the playdate ends when the host quits, there is no end-to-end encryption, and playdates
+  have been run for real only on Linux. On Windows and macOS hosting is checked in CI, but the
+  system's "allow network access" prompt there has not been seen by a person.
 
 ## Licence
 

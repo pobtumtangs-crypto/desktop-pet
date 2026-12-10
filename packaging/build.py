@@ -25,7 +25,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "dist"
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 
 
 def run(*cmd, **kw):
@@ -151,6 +151,24 @@ def online_smoke() -> None:
                 server.wait(10)
             except subprocess.TimeoutExpired:
                 server.kill()
+    host_smoke()
+
+
+def host_smoke() -> None:
+    """Start a playdate inside the packaged app (its bundled server) and check it signs in to it."""
+    with tempfile.TemporaryDirectory() as tmp:
+        cfg = Path(tmp) / "cfg"
+        cfg.mkdir()
+        (cfg / "settings.json").write_text(json.dumps({"movement": False, "name": "Smoke"}))
+        report = Path(tmp) / "host.json"
+        out = subprocess.run([str(executable()), "--smoke-test", "10", "--host-smoke", "--no-single-instance",
+                              "--report", str(report)], capture_output=True, text=True, timeout=120,
+                             env={**os.environ, "TIGERPET_CONFIG_DIR": str(cfg)})
+        print(out.stdout, out.stderr)
+        status = json.loads(report.read_text(encoding="utf-8"))["online"]
+        assert status["status"] == "online" and status["in_room"] and status["hosting"], status
+        assert len(status["playdate"].get("code", "")) == 6, status
+        print("host smoke test OK:", status)
 
 
 if __name__ == "__main__":

@@ -138,3 +138,20 @@ def test_the_host_ending_the_playdate_tells_the_guest(make_app):
     assert not ben.pet.puppet and mia.mp.hosting is None
     with pytest.raises(OSError):
         urllib.request.urlopen(f"http://127.0.0.1:{port}/healthz", timeout=2)
+
+
+def test_host_smoke_flag_hosts_a_playdate_and_reports_it(tmp_path):
+    """The packaging check runs the frozen app with --host-smoke; the same flag from source."""
+    import json
+    import subprocess
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[2]
+    cfg = tmp_path / "cfg"
+    out = subprocess.run([sys.executable, "-m", "tigerpet", "--config-dir", str(cfg), "--no-single-instance",
+                          "--smoke-test", "8", "--host-smoke"], cwd=root, capture_output=True, text=True,
+                         timeout=60, env={**os.environ, "PYTHONPATH": str(root / "src")})
+    assert out.returncode == 0, out.stderr
+    status = json.loads(out.stdout.strip().splitlines()[-1])
+    online = status["online"]
+    assert online["status"] == "online" and online["in_room"] and online["hosting"], online
+    assert online["playdate"]["role"] == "host" and len(online["playdate"]["code"]) == 6

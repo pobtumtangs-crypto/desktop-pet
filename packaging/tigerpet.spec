@@ -11,7 +11,7 @@ from PyInstaller.utils.hooks import collect_data_files, collect_submodules
 ROOT = Path(SPECPATH).parent
 SRC = ROOT / "src"
 ICONS = ROOT / "packaging" / "icons"
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 
 # Only the Qt modules TigerPet uses are bundled.
 EXCLUDES = [
@@ -19,7 +19,8 @@ EXCLUDES = [
     "PySide6.QtWebEngineWidgets", "PySide6.QtMultimedia", "PySide6.Qt3DCore", "PySide6.QtPdf",
     "PySide6.QtCharts", "PySide6.QtDataVisualization", "PySide6.QtSql", "PySide6.QtOpenGL",
     "PySide6.QtSvg", "PySide6.QtDBus", "PySide6.QtTest", "PIL", "numpy",
-    "fastapi", "uvicorn", "starlette", "pydantic", "tigerpet_server",
+    # optional speed-ups and extras of the server stack that a playdate host never uses
+    "watchfiles", "httptools", "uvloop", "dotenv", "yaml", "email_validator", "fastapi_cli",
 ]
 
 a = Analysis(
@@ -27,10 +28,13 @@ a = Analysis(
     pathex=[str(SRC)],
     datas=[(str(SRC / "tigerpet" / "assets"), "tigerpet/assets"), (str(ROOT / "LICENSE"), ".")]
     + collect_data_files("certifi"),
-    # websockets loads its submodules lazily, so list them; the server stack is never bundled
+    # websockets and uvicorn load their submodules lazily, so list them. The server stack is bundled
+    # so "Start a playdate" can run it inside the app; nothing imports it until then.
     hiddenimports=["tigerpet.platforms.windows", "tigerpet.platforms.macos", "tigerpet.platforms.linux",
-                   "tigerpet.mp", "tigerpet.ui.mp_window"]
-    + collect_submodules("websockets.asyncio") + collect_submodules("websockets.extensions"),
+                   "tigerpet.mp", "tigerpet.ui.mp_window", "tigerpet.ui.online_settings",
+                   "tigerpet.net.host", "tigerpet.net.discovery", "tigerpet.net.invite", "tigerpet.net.recent"]
+    + collect_submodules("websockets") + collect_submodules("tigerpet_server")
+    + collect_submodules("uvicorn") + collect_submodules("fastapi", filter=lambda m: m != "fastapi.cli"),
     excludes=EXCLUDES,
     noarchive=False,
 )

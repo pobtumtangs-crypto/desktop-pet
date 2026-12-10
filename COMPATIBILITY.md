@@ -28,14 +28,16 @@ Nothing below is claimed beyond the evidence listed.
 | macOS on a real Mac | **Untested** | Menu-bar icon, click-through, Spaces, fullscreen apps and Retina scaling have not been checked by a person. The app is unsigned (see docs/SIGNING.md) |
 | Windows on ARM, Linux arm64, BSDs | **Untested** | No builds are produced |
 
-### Online play (multiplayer)
+### Playdates (online play)
 
 | What | Level | Evidence |
 | --- | --- | --- |
-| Server and protocol (rooms, friends, games, limits, restarts) | **Verified** on Linux | `tests/mp`: real sockets, multiple clients, eight-player room, invalid messages, rate limits, reconnection, server restart. The same tests run in CI on Linux, Windows and macOS (see the Actions tab for the current result) |
-| Desktop client, two real apps in a room, visits, games, portals | **Verified** on Linux X11 only | `tests/gui/test_gui_multiplayer.py` (real windows and X11 input, local server) |
-| Packaged Linux app signing in to a local server | **Verified** locally | `packaging/build.py --online-smoke` |
-| Packaged Windows / macOS apps connecting to a server | **CI launch** | The same `--online-smoke` runs in the package job on those runners; nobody has seen a Windows or macOS desktop show a friend's pet |
+| Server and protocol (rooms, friends, social scenes, limits, restarts) | **Verified** on Linux | `tests/mp`: real sockets, multiple clients, eight-player room, invalid messages, rate limits, reconnection, server restart. The same tests run in CI on Linux, Windows and macOS (see the Actions tab for the current result) |
+| Two real apps: start a playdate, join by code, by link and from the Wi-Fi list; right-click Play with / Say / Give; ending it | **Verified** on Linux X11 only | `tests/gui/test_gui_playdate.py`, `tests/gui/test_gui_online_window.py` (real windows, the in-app server, real sockets, UDP discovery on loopback) |
+| Desktop client against a separate server: visits, activities, portals | **Verified** on Linux X11 only | `tests/gui/test_gui_multiplayer.py` |
+| Playdate between two physical computers on a real Wi-Fi | **Untested** | Discovery broadcasts and firewall behaviour on real routers have not been tried |
+| Packaged Linux app signing in to a local server, and hosting a playdate with its bundled server | **Verified** locally | `packaging/build.py --online-smoke` (includes `--host-smoke`) |
+| Packaged Windows / macOS apps connecting to a server and hosting a playdate | **CI launch** | The same `--online-smoke` runs in the package job on those runners; nobody has seen a Windows or macOS desktop show a friend's pet, or seen the system's firewall prompt |
 | Native Wayland | **Untested** | Remote pets are drawn in a small framed panel instead of an overlay strip; that path has not been run |
 | Server Docker image | **CI launch** | The `server-image` CI job builds, starts and health-checks it. Not run locally (no Docker daemon in the dev environment) |
 | `wss://` through a TLS proxy | **Untested** | Client and server TLS handling are by-the-book but have not been run against a real certificate |

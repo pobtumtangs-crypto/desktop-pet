@@ -1020,4 +1020,6 @@ class MultiplayerController:
         c = self.client
         return {"status": self.status, "in_room": self.state.in_room, "members": len((self.state.room or {}).get("members", [])),
                 "latency_ms": None if c is None or c.latency_ms is None else round(c.latency_ms, 1),
-                "bytes_in": getattr(c, "bytes_in", 0), "bytes_out": getattr(c, "bytes_out", 0)}
+                "bytes_in": getattr(c, "bytes_in", 0), "bytes_out": getattr(c, "bytes_out", 0),
+                "hosting": self.hosting is not None and self.hosting.running,
+                "playdate": {k: self.playdate[k] for k in ("role", "code", "port") if k in self.playdate}}

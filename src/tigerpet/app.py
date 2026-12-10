@@ -612,7 +612,8 @@ class TigerPetApp:
 def _online_support() -> dict:
     """Whether this install can use online play (the libraries and modules it needs are present)."""
     out = {}
-    for name in ("websockets.asyncio.client", "certifi", "tigerpet.mp", "tigerpet.ui.mp_window"):
+    for name in ("websockets.asyncio.client", "certifi", "tigerpet.mp", "tigerpet.ui.mp_window",
+                 "tigerpet.ui.online_settings", "tigerpet.net.host", "tigerpet_server.app", "uvicorn"):
         try:
             __import__(name)
             out[name] = True
@@ -655,6 +656,8 @@ def parse_args(argv):
     p.add_argument("--config-dir", help="directory for settings.json")
     p.add_argument("--no-single-instance", action="store_true", help="allow several copies")
     p.add_argument("--no-tray", action="store_true", help="behave as if no system tray exists")
+    p.add_argument("--host-smoke", action="store_true",
+                   help="with --smoke-test: also start a playdate on this computer (packaging check)")
     p.add_argument("--report", metavar="FILE",
                    help="also write the --diagnostics/--smoke-test JSON to FILE "
                         "(the packaged Windows and macOS apps have no console to print to)")
@@ -734,6 +737,10 @@ def main(argv=None) -> int:
 
     if args.smoke_test:
         from PySide6.QtCore import QTimer
+        if args.host_smoke:
+            why = app.ensure_mp().start_playdate()
+            if why:
+                print(f"TigerPet: cannot host a playdate: {why}", file=sys.stderr)
 
         def finish():
             _emit(json.dumps({"smoke_test": "ok", **app.status()}), args.report)
