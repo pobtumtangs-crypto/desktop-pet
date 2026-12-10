@@ -353,7 +353,10 @@ class TigerPetApp:
         title.setEnabled(False)
         menu.addSeparator()
         menu.addAction("Pet", lambda: self._input(self.pet.pet))
-        play = menu.addAction("Play", self.play)
+        if self.pet.playing or self.pet.state == "play":
+            play = menu.addAction("Stop playing", self.stop_play)
+        else:
+            play = menu.addAction("Play", self.play)
         if not self.can_move:
             play.setEnabled(False)
             play.setText("Play (not available in stationary mode)")
@@ -421,6 +424,10 @@ class TigerPetApp:
         if self.user_hidden:
             self.show_pet()
         self.pet.start_play(self.now())
+        self._kick()
+
+    def stop_play(self) -> None:
+        self.pet.stop_play(self.now())
         self._kick()
 
     def rename(self) -> None:
@@ -657,7 +664,7 @@ def parse_args(argv):
     p.add_argument("--no-single-instance", action="store_true", help="allow several copies")
     p.add_argument("--no-tray", action="store_true", help="behave as if no system tray exists")
     p.add_argument("--host-smoke", action="store_true",
-                   help="with --smoke-test: also start a playdate on this computer (packaging check)")
+                   help="with --smoke-test: also start a party on this computer (packaging check)")
     p.add_argument("--report", metavar="FILE",
                    help="also write the --diagnostics/--smoke-test JSON to FILE "
                         "(the packaged Windows and macOS apps have no console to print to)")
@@ -740,7 +747,7 @@ def main(argv=None) -> int:
         if args.host_smoke:
             why = app.ensure_mp().start_playdate()
             if why:
-                print(f"TigerPet: cannot host a playdate: {why}", file=sys.stderr)
+                print(f"TigerPet: cannot host a party: {why}", file=sys.stderr)
 
         def finish():
             _emit(json.dumps({"smoke_test": "ok", **app.status()}), args.report)

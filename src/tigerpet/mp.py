@@ -244,7 +244,7 @@ class MultiplayerController:
         if not ok:
             return why
         self.disconnect()
-        self._set_status("connecting", "starting your playdate…")
+        self._set_status("connecting", "starting your party…")
         self.hosting = LocalHost(self.app.store.path.parent)
         hosting, name = self.hosting, self.settings.name
 
@@ -269,7 +269,7 @@ class MultiplayerController:
             return
         http = f"http://127.0.0.1:{info.port}"
         ws = f"ws://127.0.0.1:{info.port}/v1/ws"
-        self.playdate = {"role": "host", "name": f"{self.settings.name}'s playdate", "host": "127.0.0.1",
+        self.playdate = {"role": "host", "name": f"{self.settings.name}'s party", "host": "127.0.0.1",
                          "port": info.port, "code": "", "label": HOST_LABEL}
         self._after_welcome = ("create",)
         acct = self.store.load(HOST_LABEL)
@@ -290,7 +290,7 @@ class MultiplayerController:
         except InviteError as exc:
             return str(exc)
         except (ValueError, urls.UrlError):
-            return "playdates only work with computers on the same Wi-Fi (or the same Tailscale network)"
+            return "parties only work with computers on the same Wi-Fi (or the same Tailscale network)"
         if self.hosting is not None:
             self.end_playdate()
         self.disconnect()
@@ -312,7 +312,7 @@ class MultiplayerController:
                 time.sleep(0.02)
             time.sleep(0.15)                              # let the socket flush the goodbye
         self.playdate = {}
-        self.disconnect("playdate ended")
+        self.disconnect("party ended")
         self._stop_hosting()
 
     def leave(self) -> None:
@@ -324,7 +324,7 @@ class MultiplayerController:
                 time.sleep(0.02)
             time.sleep(0.1)
         self.playdate = {}
-        self.disconnect("left the playdate")
+        self.disconnect("left the party")
 
     def _sign_up_again(self) -> None:
         """The playdate's server does not know our saved account (its data was reset): sign up afresh."""
@@ -568,7 +568,7 @@ class MultiplayerController:
             after, self._after_welcome = self._after_welcome, None
             if after and not self.state.in_room:
                 if after[0] == "create":
-                    self.send({"t": "room_create", "name": f"{s.name}'s playdate"[:24], "access": "code"})
+                    self.send({"t": "room_create", "name": f"{s.name}'s party"[:24], "access": "code"})
                 else:
                     self.send({"t": "room_join", "code": after[1]})
         elif event == "room":
@@ -580,7 +580,7 @@ class MultiplayerController:
                     self.playdate["host_name"] = self.state.name_of(room["host"])
                     if not self.playdate.get("remembered"):
                         self.playdate["remembered"] = True
-                        self.recent.remember(room.get("name") or "Playdate", self.playdate["host"],
+                        self.recent.remember(room.get("name") or "Party", self.playdate["host"],
                                              self.playdate["port"])
         elif event == "play_with":
             if not payload.get("ok"):
@@ -589,10 +589,10 @@ class MultiplayerController:
             reason = payload.get("reason", "")
             if self.playdate.get("role") == "guest" and reason in ("closed", "host_left"):
                 who = self.playdate.get("host_name") or "The host"
-                self.toast(f"{who} ended the playdate")
+                self.toast(f"{who} ended the party")
                 self._leave_room_visuals()
                 self.playdate = {}
-                self.disconnect(f"{who} ended the playdate")
+                self.disconnect(f"{who} ended the party")
                 self._emit("ended", who)
                 return
             if reason in ("kicked", "closed", "host_left", "blocked"):
@@ -626,8 +626,8 @@ class MultiplayerController:
             code = payload.get("code", "")
             if code == "no_such_room" and self.playdate.get("role") == "guest" and not self.state.in_room:
                 self.playdate = {}
-                self.disconnect("that playdate has ended or the code is wrong")
-                self._emit("register_failed", "that playdate has ended or the code is wrong")
+                self.disconnect("that party has ended or the code is wrong")
+                self._emit("register_failed", "that party has ended or the code is wrong")
                 return
             if code not in ("rate_limited",):
                 self.toast(f"Server: {code.replace('_', ' ')}")

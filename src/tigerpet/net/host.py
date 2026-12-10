@@ -146,7 +146,7 @@ class LocalHost:
     def start(self, name: str) -> HostInfo:
         """Start serving. Blocking for up to ~10 s: call it from a worker thread."""
         if self._thread is not None and self._thread.is_alive():
-            raise HostError("already hosting a playdate")
+            raise HostError("already hosting a party")
         ok, why = available()
         if not ok:
             raise HostError(why)
@@ -174,11 +174,11 @@ class LocalHost:
             time.sleep(0.02)
         if not server.started:
             self.stop()
-            raise HostError("the playdate could not start on this computer")
+            raise HostError("the party could not start on this computer")
         if self.discover:
             from tigerpet.net.discovery import Responder
             try:
-                self._responder = Responder(f"{name}'s playdate", port).start()
+                self._responder = Responder(f"{name}'s party", port).start()
             except OSError:
                 self._responder = None                  # joining by invite link still works
         self.info = HostInfo(port, key)

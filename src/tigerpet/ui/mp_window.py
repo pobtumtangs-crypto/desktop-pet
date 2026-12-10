@@ -29,7 +29,7 @@ ACTIVITIES = (("group_dance", "Dance together", False), ("group_sleep", "Nap tog
               ("celebrate", "Celebrate", False), ("photo", "Group photo", False), ("toy", "Play with a toy", False),
               ("pomodoro", "Focus timer", True), ("movie", "Quiet movie time", True))
 FIREWALL_TEXT = ("Your computer may ask whether TigerPet can use the network. Choose Allow (for private "
-                 "networks) so friends on your Wi-Fi can join your playdate.")
+                 "networks) so friends on your Wi-Fi can join your party.")
 HINT = ("Friends need to be on the same Wi-Fi.\n"
         "Nothing from your screen, files or keyboard is ever shared.")
 SCAN_EVERY_MS = 3000
@@ -40,14 +40,14 @@ def friendly_error(text: str) -> str:
     """Turn a technical failure into something a person can act on."""
     t = (text or "").lower()
     if "needs its code" in t or "code is wrong" in t or "no such room" in t or "no_such_room" in t:
-        return "That code didn't work. Check it with your friend – it changes each time a playdate starts."
+        return "That code didn't work. Check it with your friend – it changes each time a party starts."
     if "too many" in t:
         return "Too many tries. Wait a few minutes, then try again."
     if "is full" in t:
-        return "That playdate is full."
+        return "That party is full."
     if "could not reach" in t or "refused" in t or "timed out" in t or "unreachable" in t:
-        return "Couldn't reach that playdate. Check you're on the same Wi-Fi and it's still running."
-    text = re.sub(r"\b[a-z][a-z0-9+.-]*://\S+", "the playdate", text or "")
+        return "Couldn't reach that party. Check you're on the same Wi-Fi and it's still running."
+    text = re.sub(r"\b[a-z][a-z0-9+.-]*://\S+", "the party", text or "")
     return (text[:1].upper() + text[1:]) if text else "Something went wrong."
 
 
@@ -124,8 +124,8 @@ FAR_STEPS = (
     "     (Or both sign in to the same Tailscale account.)\n\n"
     "3.  Host: come back here and press Check again, then Copy link for a friend far away\n"
     "     and send it to your friend.\n\n"
-    "4.  Friend: Online… ▸ Join a playdate ▸ paste the link.\n\n"
-    "Only the two of you can reach it, and the playdate still needs its code.")
+    "4.  Friend: Online… ▸ Join party ▸ paste the link.\n\n"
+    "Only the two of you can reach it, and the party still needs its code.")
 
 
 class FarAwayDialog(QDialog):
@@ -261,11 +261,11 @@ class MultiplayerWindow(QWidget):
         top.addWidget(self.name_label, 1)
         top.addWidget(self.rename_btn)
         lay.addLayout(top)
-        self.start_btn = QPushButton("Start a playdate")
+        self.start_btn = QPushButton("Create party")
         self.start_btn.setStyleSheet(BIG)
         self.start_btn.clicked.connect(self._start)
         self.start_reason = _small()
-        self.join_btn = QPushButton("Join a playdate")
+        self.join_btn = QPushButton("Join party")
         self.join_btn.setStyleSheet(BIG)
         self.join_btn.clicked.connect(self._open_join)
         lay.addWidget(self.start_btn)
@@ -284,10 +284,10 @@ class MultiplayerWindow(QWidget):
     def _build_join(self) -> None:
         w = QWidget()
         lay = QVBoxLayout(w)
-        head = QLabel("Join a playdate")
+        head = QLabel("Join party")
         head.setStyleSheet("font-size: 16px; font-weight: bold;")
         lay.addWidget(head)
-        lay.addWidget(_small("Playdates on this Wi-Fi:"))
+        lay.addWidget(_small("Parties on this Wi-Fi:"))
         self.found = QListWidget()
         self.found.setMaximumHeight(110)
         lay.addWidget(self.found)
@@ -486,7 +486,7 @@ class MultiplayerWindow(QWidget):
         self.friend_more.setText("…")
         self.friend_more.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         more = QMenu(self.friend_more)
-        for label, fn in (("Invite to this playdate", lambda: self._to_friend("invite")),
+        for label, fn in (("Invite to this party", lambda: self._to_friend("invite")),
                           ("Ask to visit their desktop", lambda: self._to_friend("visit_request")),
                           ("Invite their pet to my desktop", lambda: self._to_friend("visit_invite")),
                           ("Mute", lambda: self._to_friend("mute")),
@@ -547,7 +547,7 @@ class MultiplayerWindow(QWidget):
                 code = parse_code(self.code_edit.text())
                 item = self.found.currentItem()
                 if item is None:
-                    self.join_error.setText("Pick a playdate from the list, or paste the invite link.")
+                    self.join_error.setText("Pick a party from the list, or paste the invite link.")
                     return
                 host, port = item.data(Qt.ItemDataRole.UserRole)
         except InviteError as exc:
@@ -572,7 +572,7 @@ class MultiplayerWindow(QWidget):
         ctl, st = self.ctl, self.ctl.state
         role = ctl.playdate.get("role")
         if role == "host" or ctl.hosting is not None:
-            if QMessageBox.question(self, "End playdate", "End the playdate for everyone?"
+            if QMessageBox.question(self, "End party", "End the party for everyone?"
                                     ) == QMessageBox.StandardButton.Yes:
                 ctl.end_playdate()
         elif role == "guest":
@@ -800,7 +800,7 @@ class MultiplayerWindow(QWidget):
         self.name_label.setText(s.name)
         ok, why = self._can_host
         self.start_btn.setEnabled(ok)
-        self.start_reason.setText("" if ok else f"Starting a playdate isn't available here: {why.rstrip('.')}.")
+        self.start_reason.setText("" if ok else f"Starting a party isn't available here: {why.rstrip('.')}.")
         self.start_reason.setVisible(not ok)
         self.notice.setVisible(bool(self.notice.text()))
         if page == "playdate":
@@ -814,7 +814,7 @@ class MultiplayerWindow(QWidget):
         ctl = self.ctl
         pd = ctl.playdate
         room = st.room
-        title = pd.get("name") or (room or {}).get("name") or ("Your playdate" if pd else "Online")
+        title = pd.get("name") or (room or {}).get("name") or ("Your party" if pd else "Online")
         self.title.setText(title)
         self.setWindowTitle(title)
         code = pd.get("code") or (room or {}).get("code", "")
@@ -840,7 +840,7 @@ class MultiplayerWindow(QWidget):
         self._fill_friends(st)
         role = pd.get("role")
         if role == "host" or ctl.hosting is not None:
-            leave = "End playdate"
+            leave = "End party"
         elif role:
             leave = "Leave"
         else:
@@ -902,7 +902,7 @@ class MultiplayerWindow(QWidget):
             self.together_note.setText("Everyone's pets join in.")
         else:
             who = st.name_of(st.room["host"]) if st.room else "the host"
-            self.together_note.setText(f"{who} started this playdate, so {who} picks what everyone does together.")
+            self.together_note.setText(f"{who} started this party, so {who} picks what everyone does together.")
 
     def _fill_friends(self, st) -> None:
         now = self.ctl.now()

@@ -33,6 +33,7 @@ from tigerpet.skin import SkinManifest
 
 CANVAS_TOP = 16  # sprite pixels of headroom above the frame for emotes
 CANVAS_H = 48    # canvas = 32 x 48 sprite pixels (frame + headroom)
+PLAY_LIMIT_MS = 30_000  # a yarn-ball game never runs longer than this, whatever happens
 
 CALM_STATES = {"idle", "sit"}
 TIMED_STATES = {"idle", "sit", "lie", "sleep"}
@@ -343,7 +344,7 @@ class PetController:
         if s == "wake":
             self.sleep_reason = None
             self._go(self.rng.choices(["stretch", "yawn", "idle"], [4, 3, 3])[0], now)
-        elif s == "land" and self.ball:
+        elif s == "land" and self.playing:
             self.enter("play", now)
         else:
             self._go("idle", now)
@@ -498,12 +499,28 @@ class PetController:
         self.enter("play", now)
         return True
 
+    def stop_play(self, now: float) -> bool:
+        """End the yarn-ball game now (menu "Stop playing", or a click). False if not playing."""
+        if self.ball is None and self.state != "play":
+            return False
+        self.ball = None                                 # the app fades and closes the ball window
+        self.ball_finished_at = None
+        self.play_step = "approach"
+        if self.state == "play":
+            self.enter("idle", now, 2)
+        return True
+
+    @property
+    def playing(self) -> bool:
+        return self.ball is not None and self.ball_finished_at is None
+
     def _update_play(self, now: float, dt: float) -> None:
         ball = self.ball
         if ball is None:
             self.enter("happy", now)
             return
-        done = self.ball_hits >= self.ball_goal or now - self.ball_started > 25_000
+        done = self.ball_hits >= self.ball_goal or now - self.ball_started > 25_000 \
+            or self.ball_finished_at is not None
         if done:
             self.ball_finished_at = now
             self.enter("happy", now)
@@ -563,6 +580,12 @@ class PetController:
         if self.ball is None:
             return
         self.ball.step(self.world, dt, self.gravity)
+        if self.ball_finished_at is None and (
+                now - self.ball_started > PLAY_LIMIT_MS                     # even mid-pounce
+                or self.state not in ("play", "drag", "fall", "land")):     # play was interrupted
+            self.ball_finished_at = now
+            if self.state == "play" and self.play_step != "pounce":
+                self.enter("happy", now)
         if self.ball_finished_at is not None and now - self.ball_finished_at > 2500:
             self.ball = None  # the app fades and closes the ball window
 
@@ -586,6 +609,8 @@ class PetController:
             self.enter("wake", now)
             return
         if self.state == "play":
+            self.stop_play(now)                          # a click is how you say "that's enough"
+            self.enter("happy", now)
             return
         self.enter("happy", now)
 

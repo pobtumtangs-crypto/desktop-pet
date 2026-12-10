@@ -320,3 +320,48 @@ def test_set_skin_keeps_the_current_animation(make_pet):
     assert pet.animator.anim is bunny.animations["sit"]
     assert pet.animator.index == 1
     assert pet.state == "sit"  # switching fur does not interrupt what it was doing
+
+def advance(pet, t, ms, watch=None):
+    """Run the pet for ``ms``; True if ``watch`` was ever true on the way."""
+    end, seen = t + ms, False
+    while t < end:
+        pet.tick(t)
+        seen = seen or bool(watch and watch(pet))
+        t += pet.next_wakeup_ms(t)
+    return seen
+
+
+def test_stop_playing_takes_the_ball_away_at_once(make_pet):
+    pet = make_pet(seed=4)
+    assert pet.start_play(0)
+    advance(pet, 0, 1500)
+    assert pet.stop_play(1500)
+    assert pet.ball is None and pet.state != "play"
+    seen = advance(pet, 1500, 20_000, watch=lambda p: p.state == "play" or p.ball is not None)
+    assert not seen
+
+
+def test_clicking_a_playing_pet_stops_the_game(make_pet):
+    pet = make_pet(seed=4)
+    pet.start_play(0)
+    advance(pet, 0, 1000)
+    pet.on_click(1000)
+    assert pet.ball is None and pet.state != "play"
+
+
+def test_interrupting_play_does_not_leave_the_ball_behind(make_pet):
+    pet = make_pet(seed=4)
+    pet.start_play(0)
+    advance(pet, 0, 800)
+    pet.pet(800)                                     # 'Pet' from the menu while it plays
+    assert pet.state == "love"
+    run_until(pet, 800, lambda p: p.ball is None, limit_ms=6000)
+    assert pet.ball is None
+    assert not advance(pet, 7000, 20_000, watch=lambda p: p.state == "play")
+
+
+def test_play_always_ends_on_its_own(make_pet):
+    for seed in range(12):
+        pet = make_pet(seed=seed)
+        pet.start_play(0)
+        run_until(pet, 0, lambda p: p.ball is None and p.state != "play", limit_ms=40_000)

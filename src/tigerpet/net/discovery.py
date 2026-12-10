@@ -32,7 +32,7 @@ class Found:
 def answer(name: str, port: int) -> bytes:
     data = json.dumps({"tp": PROTOCOL_VERSION, "name": str(name)[:MAX_NAME], "port": int(port)}).encode()
     return data[:MAX_ANSWER] if len(data) <= MAX_ANSWER else json.dumps(
-        {"tp": PROTOCOL_VERSION, "name": "Playdate", "port": int(port)}).encode()
+        {"tp": PROTOCOL_VERSION, "name": "Party", "port": int(port)}).encode()
 
 
 def _parse(data: bytes) -> tuple[str, int] | None:

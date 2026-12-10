@@ -5,8 +5,8 @@ file for accounts and friendships. Rooms live in memory. It needs
 Python 3.11+ (or Docker) and nothing else: no external database, no cloud
 service, no AI. It does not import Qt or the desktop client.
 
-**Most people do not need this.** A playdate (Online… → Start a playdate) runs this same server
-inside the app for as long as the playdate lasts; see [MULTIPLAYER.md](MULTIPLAYER.md). Run your
+**Most people do not need this.** A party (Online… → Create party) runs this same server
+inside the app for as long as the party lasts; see [MULTIPLAYER.md](MULTIPLAYER.md). Run your
 own only for an always-on server a group shares, for example across the internet.
 
 **Hosting requirements:** measured on one CPU core, 8 pets in a room cost the
@@ -98,7 +98,7 @@ without TLS or `TRUST_PROXY`. Alternatively give uvicorn certificates directly:
 
 - `TIGERPET_REGISTRATION_KEY=somethingsecret`: new accounts then need that key
   (give it to your friends); or `TIGERPET_ALLOW_REGISTRATION=0` once everyone has
-  an account. Note that, as in a playdate, the code of an open room ("anyone with the code")
+  an account. Note that, as in a party, the code of an open room ("anyone with the code")
   also works in place of the key: whoever starts such a room can bring friends who have no
   account yet. Wrong codes count as failed attempts per IP. To allow only the key, turn
   registration off with `TIGERPET_ALLOW_REGISTRATION=0` once your group has joined.

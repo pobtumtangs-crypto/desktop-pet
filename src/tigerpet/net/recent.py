@@ -39,7 +39,7 @@ class RecentPlaydates:
         return good
 
     def remember(self, name: str, host: str, port: int) -> None:
-        entry = {"name": str(name)[:40] or "Playdate", "host": host, "port": int(port)}
+        entry = {"name": str(name)[:40] or "Party", "host": host, "port": int(port)}
         rest = [p for p in self.load() if (p["host"], p["port"]) != (host, int(port))]
         self._write([entry] + rest[:KEEP - 1])
 

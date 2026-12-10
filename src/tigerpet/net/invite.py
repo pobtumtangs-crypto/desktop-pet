@@ -25,7 +25,7 @@ def parse_code(text: str) -> str:
     """A room code as typed: spaces and dashes are ignored, letters may be lower case."""
     code = re.sub(r"[\s-]", "", str(text or "")).upper()
     if len(code) != CODE_LEN or any(ch not in CODE_ALPHABET for ch in code):
-        raise InviteError("a playdate code is 6 letters and numbers, like K7MPQ2")
+        raise InviteError("a party code is 6 letters and numbers, like K7MPQ2")
     return code
 
 

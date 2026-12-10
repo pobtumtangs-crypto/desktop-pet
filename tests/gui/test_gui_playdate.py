@@ -134,7 +134,7 @@ def test_the_host_ending_the_playdate_tells_the_guest(make_app):
     ben.mp.listen(lambda name, payload: name == "ended" and ended.append(payload))
     mia.mp.end_playdate()
     assert wait_for(lambda: ended and ben.mp.status == "off", 8000), (ben.mp.status, ended)
-    assert ended[0] == "Mia" and any("Mia ended the playdate" in t for _, t in ben.mp.toasts)
+    assert ended[0] == "Mia" and any("Mia ended the party" in t for _, t in ben.mp.toasts)
     assert not ben.pet.puppet and mia.mp.hosting is None
     with pytest.raises(OSError):
         urllib.request.urlopen(f"http://127.0.0.1:{port}/healthz", timeout=2)

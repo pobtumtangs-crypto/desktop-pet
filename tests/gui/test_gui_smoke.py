@@ -300,6 +300,21 @@ def test_menu_has_required_entries(make_app):
         assert item in texts, item
 
 
+def test_play_can_be_stopped_from_the_menu(make_app):
+    app = make_app(movement=True)
+    app.play()
+    pump(400)
+    assert app.pet.playing and app.ball_window.isVisible()
+    menu = app.build_menu()
+    stop = next(a for a in menu.actions() if a.text() == "Stop playing")
+    stop.trigger()
+    pump(800)
+    assert not app.pet.playing and app.pet.state != "play"
+    assert wait_for(lambda: not app.ball_window.isVisible(), 4000)
+    menu = app.build_menu()
+    assert "Play" in [a.text() for a in menu.actions()]
+
+
 def test_switch_animal_live_and_after_restart(make_app):
     app = make_app()
     menu = app.build_menu()

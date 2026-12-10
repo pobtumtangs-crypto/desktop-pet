@@ -79,7 +79,7 @@ def create_app(cfg: ServerConfig | None = None, db: Database | None = None) -> F
             key_ok = bool(given) and hmac.compare_digest(given.encode(), cfg.registration_key.encode())
             if not key_ok and hub.room_by_code(data.get("code")) is None:
                 hub.auth_fail.hit(ip)
-                raise HTTPException(403, "this playdate needs its code")
+                raise HTTPException(403, "this party needs its code")
         if db.user_count() >= cfg.max_users:
             raise HTTPException(503, "this server is full")
         try:

@@ -86,7 +86,7 @@ here; browsers cannot do this either.
 
 Uninstalling does not touch it. To delete everything TigerPet ever stored,
 first use *Online… → ⚙ Settings → Delete my online data* (if you
-used playdates), then delete that folder.
+used parties), then delete that folder.
 
 ## Updating
 
@@ -95,6 +95,6 @@ settings), or download the new package.
 
 ## Playing with friends
 
-Playdates are optional: nothing uses the network until you start or join one. See
+Parties are optional: nothing uses the network until you start or join one. See
 [MULTIPLAYER.md](MULTIPLAYER.md) for how they work and [DEPLOYMENT.md](DEPLOYMENT.md) to run an
 always-on server for a group.

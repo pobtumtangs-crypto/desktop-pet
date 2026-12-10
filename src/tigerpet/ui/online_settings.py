@@ -79,7 +79,7 @@ class OnlineSettingsDialog(QDialog):
         form.addRow("Pets visiting my desktop", self.visits_policy)
         root.addLayout(form)
         privacy = QLabel("Only your name, your pet's animal and what it is doing are shared with the people in "
-                         "your playdate. Nothing from your screen, files or keyboard is ever shared.")
+                         "your party. Nothing from your screen, files or keyboard is ever shared.")
         privacy.setWordWrap(True)
         privacy.setStyleSheet("font-size: 11px;")
         root.addWidget(privacy)
@@ -101,7 +101,7 @@ class OnlineSettingsDialog(QDialog):
         al = QVBoxLayout(adv)
         al.setContentsMargins(16, 0, 0, 0)
         note = QLabel("Connect to a server address – only for people who run their own TigerPet server "
-                      "(see DEPLOYMENT.md). Playdates do not need this.")
+                      "(see DEPLOYMENT.md). Parties do not need this.")
         note.setWordWrap(True)
         al.addWidget(note)
         aform = QFormLayout()
@@ -146,7 +146,7 @@ class OnlineSettingsDialog(QDialog):
             self.refresh()
             return
         if ctl.playdate or ctl.hosting is not None:
-            self.adv_status.setText("Leave the playdate first.")
+            self.adv_status.setText("Leave the party first.")
             return
         self._apply(mp_server=self.server_edit.text().strip(), mp_enabled=True)
         from tigerpet.ui.mp_window import friendly_error
@@ -165,7 +165,7 @@ class OnlineSettingsDialog(QDialog):
 
     def _delete(self) -> None:
         if QMessageBox.question(self, "Delete my online data",
-                                "This ends any playdate, removes your online name, friends and the playdates "
+                                "This ends any party, removes your online name, friends and the parties "
                                 "this computer remembers, and deletes your account on the server you are "
                                 "connected to. Your pet itself is not affected. Continue?"
                                 ) == QMessageBox.StandardButton.Yes:

@@ -11,7 +11,7 @@ same style with the same 25 animations.
 ![TigerPet poses: white tiger, bunny, red fox, grey wolf and capybara](docs/preview.png)
 
 - Plain Python + PySide6 (Qt). Fully offline by default: no network access, no accounts, no AI or external APIs.
-- Optional **playdates**: your pet and a friend's pet hang out together on both desktops (see below).
+- Optional **parties**: your pet and a friend's pet hang out together on both desktops (see below).
 - Pixel-perfect: art is drawn at 32 x 32 and only ever scaled by whole numbers,
   nearest-neighbour, also on HiDPI screens.
 - Light: about 0.4–0.7 % of one CPU core while active and ~78 MB RSS in our
@@ -53,22 +53,22 @@ Without a compositor (picom, KWin, Mutter, ...) X11 cannot draw transparent
 windows, so the tiger would sit on a black box. Every mainstream desktop
 environment runs one already.
 
-## Playdates (optional online play)
+## Parties (optional online play)
 
-Have a friend on the same Wi-Fi? Right-click the pet → **Online…** → **Start a playdate**.
-TigerPet shows a 6-letter code; your friend presses **Join a playdate**, picks your playdate from
+Have a friend on the same Wi-Fi? Right-click the pet → **Online…** → **Create party**.
+TigerPet shows a 6-letter code; your friend presses **Join party**, picks your party from
 the list and types the code (or pastes the invite link you sent them). Your pets now share both
 desktops and live together on their own: they touch noses and rub heads when they meet, cuddle,
 groom, run side by side, play-fight, nap and dance together. Right-click any pet to ask for
 something (**Play with ▸ Mia ▸ Cuddle**), send a heart (**Say**) or a little gift (**Give**).
 
 - No server to set up, no address to type: "Start" runs a small server inside the app, only
-  while the playdate is open. **End playdate** stops it for everyone.
+  while the party is open. **End party** stops it for everyone.
 - Friends on the same Wi-Fi find it in a list. A friend far away installs the free Tailscale too, and the
   host sends them the **Copy link for a friend far away** link (the window explains the steps). The code is what lets
-  someone in; being on the network only shows that a playdate exists.
+  someone in; being on the network only shows that a party exists.
 - Nothing from your screen, files or keyboard is ever shared: only names, the animal, and where your
-  pet is and what it is doing. With no playdate, TigerPet does not use the network at all.
+  pet is and what it is doing. With no party, TigerPet does not use the network at all.
 
 How it works, privacy and limits: [docs/MULTIPLAYER.md](docs/MULTIPLAYER.md). People who want an
 always-on server for a group can still run one ([docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)) and
@@ -84,7 +84,7 @@ connect under Online → ⚙ Settings → Advanced.
 | Rub the cursor back and forth over it | enjoys being petted (hearts); purrs in its sleep |
 | Drag it | dangles from your cursor; let go and it falls, with gravity, and lands |
 | Move the cursor near it | notices you and looks over |
-| Right-click → **Play** | a yarn ball appears; the tiger stalks, pounces and bats it. Click the ball to kick it yourself |
+| Right-click → **Play** | a yarn ball appears; the tiger stalks, pounces and bats it. Click the ball to kick it yourself. Click the tiger, or right-click → **Stop playing**, to end the game; it also ends by itself within 30 s |
 | Leave the mouse alone (5 min) | lies down and falls asleep; it wakes when the mouse moves again |
 
 On its own it idles, blinks, looks around, sits, lies down, walks, runs,
@@ -94,7 +94,7 @@ moves.
 
 ### Right-click menu and tray
 
-Right-clicking the tiger opens **Pet**, **Play** (in a playdate also **Play with**, **Say** and
+Right-clicking the tiger opens **Pet**, **Play** (in a party also **Play with**, **Say** and
 **Give**), **Rename…**, **Animal**
 (White Tiger, Bunny, Red Fox, Grey Wolf, Capybara), **Size**
 (32, 64, 96, 128 px), **Activity** (lazy, balanced, energetic),
@@ -167,9 +167,9 @@ python packaging/build.py --smoke     # build, archive, then launch it for 3 s
 
 | OS | Output in `dist/` |
 | --- | --- |
-| Windows | `TigerPet-1.2.1-windows-x64.zip` with a single `TigerPet.exe` |
-| macOS | `TigerPet-1.2.1-macos-<arch>.zip` with `TigerPet.app` (menu-bar app, no Dock icon) |
-| Linux | `TigerPet-1.2.1-linux-x64.tar.gz`, a portable folder; run `TigerPet/TigerPet` |
+| Windows | `TigerPet-1.2.2-windows-x64.zip` with a single `TigerPet.exe` |
+| macOS | `TigerPet-1.2.2-macos-<arch>.zip` with `TigerPet.app` (menu-bar app, no Dock icon) |
+| Linux | `TigerPet-1.2.2-linux-x64.tar.gz`, a portable folder; run `TigerPet/TigerPet` |
 
 PyInstaller does not cross-compile: each package is built on its own OS.
 GitHub Actions ([.github/workflows/build.yml](.github/workflows/build.yml))
@@ -261,16 +261,16 @@ because this harness polls from inside the app process and shares the CPU with t
 bots; compare rows with each other, not with the table above. The room cost is mostly drawing
 seven extra animated pets at ~30 fps on a software-rendered virtual X11 display; it is
 **not** measured on real graphics hardware, Windows or macOS. These figures are for a separate
-server process; a playdate host runs the same server inside the app, so add the server's share to
+server process; a party host runs the same server inside the app, so add the server's share to
 the host's app.
 
 Also covered by tests rather than load figures: a full eight-player room and a ninth player being
 refused, reconnection after a dropped connection and after a server restart, rate limiting and
 invalid-message handling (`tests/mp`, 140+ tests, real sockets), and two real desktop apps
-starting and joining a playdate, asking each other's pets to cuddle and ending it, on X11
+starting and joining a party, asking each other's pets to cuddle and ending it, on X11
 (`tests/gui/test_gui_playdate.py`, `test_gui_online_window.py`, `test_gui_multiplayer.py`). Not
 measured: more than 200 connections, two physical computers on a real Wi-Fi, long-running soak
-with a playdate open.
+with a party open.
 
 ## Project layout
 
@@ -285,9 +285,9 @@ src/tigerpet/
   ui/                      Qt windows, sprite drawing, settings dialog
   app.py                   wires it all together: timer, menus, tray, command line
   assets/skins/<animal>/   frames and skin.json for each animal
-  net/, mp.py, ui/stage.py, ui/mp_window.py, ui/online_settings.py   playdates (opt-in)
+  net/, mp.py, ui/stage.py, ui/mp_window.py, ui/online_settings.py   parties (opt-in)
 src/tigerpet_net/          protocol, social scenes and activities shared by client and server (no Qt)
-src/tigerpet_server/       the playdate server (FastAPI + SQLite), run inside the app or on its own
+src/tigerpet_server/       the party server (FastAPI + SQLite), run inside the app or on its own
 tools/build_sprites.py     regenerates every sprite from code (see ASSETS.md)
 packaging/                 PyInstaller spec, build script, icons
 ```
@@ -322,8 +322,8 @@ markings and colours. Contact sheets of every frame are in
 - Native Wayland runs in stationary mode, as described above.
 - Packages are unsigned.
 - Windows and macOS have only been exercised in CI. See COMPATIBILITY.md.
-- Playdates: see "Honest limitations" in docs/MULTIPLAYER.md. Notably they need the same Wi-Fi or
-  Tailscale/VPN, the playdate ends when the host quits, there is no end-to-end encryption, and playdates
+- Parties: see "Honest limitations" in docs/MULTIPLAYER.md. Notably they need the same Wi-Fi or
+  Tailscale/VPN, the party ends when the host quits, there is no end-to-end encryption, and parties
   have been run for real only on Linux. On Windows and macOS hosting is checked in CI, but the
   system's "allow network access" prompt there has not been seen by a person.
 

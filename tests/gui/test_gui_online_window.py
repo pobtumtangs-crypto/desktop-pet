@@ -51,8 +51,8 @@ def test_welcome_is_two_big_buttons_and_no_server_box(make_app):
     app = make_app("Solo")
     win = window(app)
     assert win.isVisible() and win.page() == "welcome"
-    assert win.start_btn.text() == "Start a playdate" and win.start_btn.isEnabled()
-    assert win.join_btn.text() == "Join a playdate"
+    assert win.start_btn.text() == "Create party" and win.start_btn.isEnabled()
+    assert win.join_btn.text() == "Join party"
     assert "Solo" in win.name_label.text()
     assert "same Wi-Fi" in win.hint.text() and "ever shared" in win.hint.text()
     assert not win.findChildren(QTabWidget)
@@ -79,7 +79,7 @@ def test_status_in_plain_words():
     assert status_words(NS(status="reconnecting", detail="timeout", playdate={})) == "Lost connection – trying again…"
     assert status_words(NS(status="connecting", detail="", playdate={"role": "guest"})) == "Joining…"
     assert status_words(NS(status="connecting", detail="", playdate={"role": "host"})) == "Starting…"
-    assert status_words(NS(status="off", detail="Mia ended the playdate", playdate={})) == "Mia ended the playdate"
+    assert status_words(NS(status="off", detail="Mia ended the party", playdate={})) == "Mia ended the party"
     assert "http" not in status_words(NS(status="error", detail="could not reach http://1.2.3.4:8765", playdate={}))
 
 
@@ -93,9 +93,9 @@ def test_starting_shows_the_code_and_a_copyable_invite_link(make_app, yes):
     win = start_from_window(mia)
     code, port = mia.mp.playdate["code"], mia.mp.playdate["port"]
     assert code in win.code_label.text()
-    assert win.status.text() == "Connected" and "Mia's playdate" in win.title.text()
+    assert win.status.text() == "Connected" and "Mia's party" in win.title.text()
     assert win.here_names() == ["Mia (you)"]
-    assert win.leave_btn.text() == "End playdate"
+    assert win.leave_btn.text() == "End party"
     assert not (win.chat.expanded or win.together.expanded or win.friends.expanded)
     win.copy_link.click()
     assert parse_link(QApplication.clipboard().text()) == (lan_address(), port, code)
@@ -124,8 +124,8 @@ def test_join_by_picking_the_playdate_found_on_the_wifi(make_app, yes):
     win = window(ben)
     win.join_btn.click()
     assert win.page() == "join" and win.code_edit.isVisible() and win.link_edit.isVisible()
-    assert wait_for(lambda: any("Mia's playdate" in win.found.item(i).text() for i in range(win.found.count())), 8000)
-    row = next(i for i in range(win.found.count()) if "Mia's playdate" in win.found.item(i).text())
+    assert wait_for(lambda: any("Mia's party" in win.found.item(i).text() for i in range(win.found.count())), 8000)
+    row = next(i for i in range(win.found.count()) if "Mia's party" in win.found.item(i).text())
     win.found.setCurrentRow(row)
     win.code_edit.setText(mia.mp.playdate["code"].lower())
     win.join_go.click()
@@ -136,7 +136,7 @@ def test_join_by_picking_the_playdate_found_on_the_wifi(make_app, yes):
     win.leave_btn.click()
     assert wait_for(lambda: win.page() == "welcome" and ben.mp.status == "off", 6000)
     win.join_btn.click()
-    assert "Mia's playdate" in win.found.item(0).text()
+    assert "Mia's party" in win.found.item(0).text()
 
 
 def test_join_by_pasting_the_invite_link(make_app, yes):
@@ -172,7 +172,7 @@ def test_ending_asks_first_and_the_guest_sees_it_in_words(make_app, yes):
     mwin, bwin = window(mia), window(ben)
     assert bwin.page() == "playdate"
     mwin.leave_btn.click()
-    assert wait_for(lambda: bwin.page() == "welcome" and "Mia ended the playdate" in bwin.notice.text(), 8000)
+    assert wait_for(lambda: bwin.page() == "welcome" and "Mia ended the party" in bwin.notice.text(), 8000)
     assert mwin.page() == "welcome" and mia.mp.hosting is None
 
 

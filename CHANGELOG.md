@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2.2
+
+- **Playdates are now called parties.** The Online window's buttons are **Create party** and **Join
+  party**, and everything else that said "playdate" on screen says "party".
+- **Play can be stopped.** While the pet chases the yarn ball, the right-click menu shows **Stop
+  playing**, and clicking the pet ends the game too.
+- **Fixed: the yarn ball could stay forever.** If play was interrupted (for example by **Pet** from
+  the menu), the ball never went away and the pet went back to chasing it after every jump. Play
+  now always ends within 30 seconds, even mid-pounce.
+
 ## 1.2.1
 
 - **Playdates with a friend far away, using Tailscale.** When Tailscale is running, the playdate page
