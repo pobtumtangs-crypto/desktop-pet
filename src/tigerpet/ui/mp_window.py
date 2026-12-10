@@ -14,8 +14,9 @@ import threading
 from dataclasses import replace
 
 from PySide6.QtCore import QObject, QTimer, Qt, Signal
-from PySide6.QtGui import QPixmap
-from PySide6.QtWidgets import (QApplication, QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
+from PySide6.QtCore import QUrl
+from PySide6.QtGui import QDesktopServices, QPixmap
+from PySide6.QtWidgets import (QApplication, QComboBox, QDialog, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
                                QListWidget, QListWidgetItem, QMenu, QMessageBox, QPlainTextEdit, QPushButton,
                                QSpinBox, QToolButton, QVBoxLayout, QWidget)
 
@@ -110,6 +111,59 @@ class _Pages(QWidget):
 
 class _Scanner(QObject):
     found = Signal(object)
+    tailscale = Signal(str)
+
+
+FAR_STEPS = (
+    "Play with a friend who is not on your Wi-Fi\n\n"
+    "1.  You and your friend both install Tailscale (free): tailscale.com/download\n"
+    "     Open it and sign in. Any Google, Microsoft or Apple account works.\n\n"
+    "2.  Put your two computers on one private network. Easiest: the host opens\n"
+    "     login.tailscale.com/admin/machines, clicks the ⋯ beside this computer, chooses\n"
+    "     Share, and sends the friend that link. The friend opens it and accepts.\n"
+    "     (Or both sign in to the same Tailscale account.)\n\n"
+    "3.  Host: come back here and press Check again, then Copy link for a friend far away\n"
+    "     and send it to your friend.\n\n"
+    "4.  Friend: Online… ▸ Join a playdate ▸ paste the link.\n\n"
+    "Only the two of you can reach it, and the playdate still needs its code.")
+
+
+class FarAwayDialog(QDialog):
+    """Step-by-step help for a playdate with someone who is not on the same Wi-Fi."""
+
+    def __init__(self, window: "MultiplayerWindow"):
+        super().__init__(window)
+        self.win = window
+        self.setWindowTitle("A friend far away")
+        lay = QVBoxLayout(self)
+        self._body = _plain(FAR_STEPS)
+        self._body.setWordWrap(True)
+        lay.addWidget(self._body)
+        self.status = _small("")
+        lay.addWidget(self.status)
+        row = QHBoxLayout()
+        get = QPushButton("Get Tailscale")
+        get.clicked.connect(lambda: QDesktopServices.openUrl(QUrl("https://tailscale.com/download")))
+        self.check_btn = QPushButton("Check again")
+        self.check_btn.clicked.connect(self._check)
+        close = QPushButton("Close")
+        close.clicked.connect(self.close)
+        row.addWidget(get)
+        row.addWidget(self.check_btn)
+        row.addStretch(1)
+        row.addWidget(close)
+        lay.addLayout(row)
+
+    def text(self) -> str:
+        return self._body.text()
+
+    def _check(self) -> None:
+        self.status.setText("Looking for Tailscale…")
+        self.win.check_far()
+
+    def found(self, ip: str) -> None:
+        self.status.setText("Tailscale is ready. Close this and press Copy link for a friend far away."
+                            if ip else "Tailscale is not running here yet. Open it and sign in, then check again.")
 
 
 def _plain(text: str = "") -> QLabel:
@@ -155,6 +209,9 @@ class MultiplayerWindow(QWidget):
         root = QVBoxLayout(self)
         self.stack = _Pages()
         root.addWidget(self.stack)
+        self._ts: str | None = None
+        self._ts_checking = False
+        self.far_dialog = FarAwayDialog(self)
         self._build_welcome()
         self._build_join()
         self._build_playdate()
@@ -168,6 +225,7 @@ class MultiplayerWindow(QWidget):
         root.addLayout(foot)
         self._scanner = _Scanner()
         self._scanner.found.connect(self._scanned)
+        self._scanner.tailscale.connect(self._tailscaled)
         self.scan_timer = QTimer(self)
         self.scan_timer.setInterval(SCAN_EVERY_MS)
         self.scan_timer.timeout.connect(self._scan)
@@ -249,6 +307,14 @@ class MultiplayerWindow(QWidget):
         self.link_edit.setPlaceholderText("tigerpet://…")
         self.link_edit.returnPressed.connect(self._join)
         lay.addWidget(self.link_edit)
+        farrow = QHBoxLayout()
+        self.far_hint = _small("Friend not on your Wi-Fi? Both install Tailscale (free), then paste "
+                               "the far-away link they send you.")
+        self.far_help_btn = QPushButton("How?")
+        self.far_help_btn.clicked.connect(self.far_dialog.show)
+        farrow.addWidget(self.far_hint, 1)
+        farrow.addWidget(self.far_help_btn)
+        lay.addLayout(farrow)
         self.join_error = _plain()
         self.join_error.setWordWrap(True)
         lay.addWidget(self.join_error)
@@ -288,6 +354,9 @@ class MultiplayerWindow(QWidget):
         coderow.addWidget(self.copy_link)
         self.code_row = _row_widget(coderow)
         lay.addWidget(self.code_row)
+        self.far_btn = QPushButton("Friend far away? Set it up")
+        self.far_btn.clicked.connect(self._far_clicked)
+        lay.addWidget(self.far_btn)
         # a real server (Advanced) without a playdate: start or join a room by its code
         srow = QHBoxLayout()
         self.room_code_edit = QLineEdit()
@@ -525,6 +594,40 @@ class MultiplayerWindow(QWidget):
         self.copy_link.setText("Copied ✓")
         QTimer.singleShot(1500, lambda: self.copy_link.setText("Copy invite link"))
 
+    def check_far(self) -> None:
+        """Look for Tailscale off the UI thread (the tailscale command can take a moment)."""
+        if self._ts_checking:
+            return
+        self._ts_checking = True
+        from tigerpet.net import host
+
+        def work():
+            try:
+                ip = host.tailscale_address()
+            except Exception:
+                ip = ""
+            self._scanner.tailscale.emit(ip)
+
+        threading.Thread(target=work, name="tigerpet-tailscale", daemon=True).start()
+
+    def _tailscaled(self, ip: str) -> None:
+        self._ts_checking = False
+        self._ts = ip
+        self.far_dialog.found(ip)
+        self._update_far()
+
+    def _update_far(self) -> None:
+        self.far_btn.setText("Copy link for a friend far away" if self._ts else "Friend far away? Set it up")
+
+    def _far_clicked(self) -> None:
+        pd = self.ctl.playdate
+        if self._ts and pd.get("code"):
+            QApplication.clipboard().setText(make_link(self._ts, pd["port"], pd["code"]))
+            self.far_btn.setText("Copied ✓")
+            QTimer.singleShot(1500, self._update_far)
+        else:
+            self.far_dialog.show()
+
     def open_settings(self) -> None:
         if self.settings_dialog is None:
             self.settings_dialog = OnlineSettingsDialog(self.ctl, self)
@@ -720,6 +823,12 @@ class MultiplayerWindow(QWidget):
         self.code_row.setVisible(bool(pd) or room is not None)
         self.copy_link.setVisible(bool(pd))
         self.copy_link.setEnabled(bool(code))
+        host_pd = pd.get("role") == "host"
+        self.far_btn.setVisible(host_pd)
+        if not pd:
+            self._ts = None
+        elif host_pd and self._ts is None and not self._ts_checking:
+            self.check_far()
         self.server_row.setVisible(not pd and room is None and ctl.status == "online")
         self._fill_here(st)
         in_room = room is not None

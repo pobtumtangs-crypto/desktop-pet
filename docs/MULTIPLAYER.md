@@ -109,8 +109,11 @@ Limitations you should know about:
   There is no password reset: lose the file and you start a new account.
 - **No end-to-end encryption**, no moderation tooling beyond block/mute and
   operator-side account deletion, no message history or reporting UI.
-- **Same Wi-Fi only**, or a VPN such as Tailscale. Playdates do not cross the internet: no port
-  forwarding, no relays. Some networks (schools, cafés, guest Wi-Fi) stop devices from reaching
+- **Same Wi-Fi, or a friend far away through Tailscale** (free). Playdates do not cross the plain
+  internet: no port forwarding, no relays. With Tailscale running, the playdate page offers **Copy link
+  for a friend far away**; both of you need Tailscale and to be on one Tailscale network (the host
+  shares their computer with the friend, or you sign in to the same account). The far-away friend
+  pastes the link; far-away playdates do not appear in the Join list. Some networks (schools, cafés, guest Wi-Fi) stop devices from reaching
   each other at all; then playdates cannot work there.
 - **The host's computer is the server.** If it sleeps, loses Wi-Fi or quits, the playdate ends for
   everyone (guests' pets go home and a short message says so).

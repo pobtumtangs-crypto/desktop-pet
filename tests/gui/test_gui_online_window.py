@@ -249,3 +249,45 @@ def test_other_peoples_names_and_messages_are_shown_as_plain_text(make_app, yes)
                 if "<" in w.text() and ("Ben</h1>" in w.text() or "<font" in w.text() or "Mia" in w.text())
                 and w.textFormat() != Qt.TextFormat.PlainText]
         assert rich == [], rich
+
+
+# ----------------------------------------------------------------------------- friends far away (Tailscale)
+def test_with_tailscale_running_one_click_copies_a_link_for_a_friend_far_away(make_app, yes, monkeypatch):
+    from PySide6.QtWidgets import QApplication
+
+    import tigerpet.net.host as host
+    from tigerpet.net.invite import parse_link
+    monkeypatch.setattr(host, "tailscale_address", lambda: "100.101.102.103")
+    mia = make_app("Mia", skin="bunny")
+    win = start_from_window(mia)
+    assert wait_for(lambda: win.far_btn.text() == "Copy link for a friend far away", 5000), win.far_btn.text()
+    win.far_btn.click()
+    assert parse_link(QApplication.clipboard().text()) == (
+        "100.101.102.103", mia.mp.playdate["port"], mia.mp.playdate["code"])
+
+
+def test_without_tailscale_the_far_button_walks_you_through_it_and_notices_when_it_is_running(
+        make_app, yes, monkeypatch):
+    import tigerpet.net.host as host
+    state = {"ip": ""}
+    monkeypatch.setattr(host, "tailscale_address", lambda: state["ip"])
+    mia = make_app("Mia", skin="bunny")
+    win = start_from_window(mia)
+    assert wait_for(lambda: win.far_btn.text() == "Friend far away? Set it up", 5000), win.far_btn.text()
+    win.far_btn.click()
+    assert win.far_dialog.isVisible()
+    text = win.far_dialog.text()
+    assert "tailscale.com/download" in text and "both" in text.lower()
+    state["ip"] = "100.64.9.9"
+    win.far_dialog.check_btn.click()
+    assert wait_for(lambda: win.far_btn.text() == "Copy link for a friend far away", 5000)
+    assert not win.far_dialog.isVisible() or "ready" in win.far_dialog.status.text().lower()
+
+
+def test_the_join_screen_tells_a_far_away_guest_what_to_do(make_app, yes):
+    win = window(make_app("Solo"))
+    win.join_btn.click()
+    pump(50)
+    assert "Tailscale" in win.far_hint.text() and win.far_hint.isVisible()
+    win.far_help_btn.click()
+    assert win.far_dialog.isVisible()

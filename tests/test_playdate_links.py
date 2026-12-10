@@ -248,3 +248,33 @@ def test_scan_keeps_listening_after_a_windows_receive_error(monkeypatch):
     finally:
         r.stop()
     assert found == [discovery.Found("Mia", "127.0.0.1", 8765)]
+
+
+# ---- Tailscale: a friend who is not on your Wi-Fi ----
+
+def test_tailscale_address_is_found_from_the_route_to_tailscale(monkeypatch):
+    from tigerpet.net import host
+    monkeypatch.setattr(host, "_route_ip", lambda probe: "100.101.102.103")
+    monkeypatch.setattr(host, "_cli_ip", lambda: "")
+    assert host.tailscale_address() == "100.101.102.103"
+
+
+def test_a_plain_wifi_address_is_not_taken_for_tailscale(monkeypatch):
+    from tigerpet.net import host
+    monkeypatch.setattr(host, "_route_ip", lambda probe: "192.168.1.20")
+    monkeypatch.setattr(host, "_cli_ip", lambda: "")
+    assert host.tailscale_address() == ""
+
+
+def test_tailscale_address_falls_back_to_the_tailscale_command(monkeypatch):
+    from tigerpet.net import host
+    monkeypatch.setattr(host, "_route_ip", lambda probe: "")
+    monkeypatch.setattr(host, "_cli_ip", lambda: "100.64.0.7")
+    assert host.tailscale_address() == "100.64.0.7"
+
+
+def test_the_tailscale_command_output_is_checked_before_it_is_trusted(monkeypatch):
+    from tigerpet.net import host
+    monkeypatch.setattr(host, "_route_ip", lambda probe: "")
+    monkeypatch.setattr(host, "_cli_ip", lambda: "8.8.8.8")        # not a Tailscale address
+    assert host.tailscale_address() == ""

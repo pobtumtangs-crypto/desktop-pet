@@ -14,8 +14,11 @@ stays as light as before.
 
 from __future__ import annotations
 
+import ipaddress
 import secrets
+import shutil
 import socket
+import subprocess
 import sys
 import threading
 import time
@@ -60,6 +63,56 @@ def lan_address() -> str:
         except OSError:
             continue
     return "127.0.0.1"
+
+
+_TAILSCALE = ipaddress.ip_network("100.64.0.0/10")
+_TAILSCALE_CLI = ("tailscale", "/Applications/Tailscale.app/Contents/MacOS/Tailscale",
+                  r"C:\Program Files\Tailscale\tailscale.exe")
+
+
+def _route_ip(probe: str) -> str:
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect((probe, 9))
+            return s.getsockname()[0]
+    except OSError:
+        return ""
+
+
+def _cli_ip() -> str:
+    for exe in _TAILSCALE_CLI:
+        path = shutil.which(exe) or (exe if exe.startswith(("/", "C:")) else None)
+        if not path:
+            continue
+        try:
+            out = subprocess.run([path, "ip", "-4"], capture_output=True, text=True, timeout=3,
+                                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            line = out.stdout.strip().splitlines()[0].strip() if out.returncode == 0 and out.stdout.strip() else ""
+        except (OSError, subprocess.SubprocessError, IndexError):
+            continue
+        if line:
+            return line
+    return ""
+
+
+def _is_tailscale(ip: str) -> bool:
+    try:
+        return ipaddress.ip_address(ip) in _TAILSCALE
+    except ValueError:
+        return False
+
+
+def tailscale_address() -> str:
+    """This computer's Tailscale address (100.x.y.z) when Tailscale is running, else "".
+
+    Tailscale answers on 100.100.100.100, so asking which interface would reach it shows our
+    Tailscale address without sending anything; the tailscale command is the fallback.
+    """
+    ip = _route_ip("100.100.100.100")
+    if _is_tailscale(ip):
+        return ip
+    ip = _cli_ip()
+    return ip if _is_tailscale(ip) else ""
 
 
 def _port_free(port: int) -> bool:

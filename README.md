@@ -64,7 +64,8 @@ something (**Play with ▸ Mia ▸ Cuddle**), send a heart (**Say**) or a little
 
 - No server to set up, no address to type: "Start" runs a small server inside the app, only
   while the playdate is open. **End playdate** stops it for everyone.
-- Friends need to be on the same Wi-Fi (or the same Tailscale/VPN network). The code is what lets
+- Friends on the same Wi-Fi find it in a list. A friend far away installs the free Tailscale too, and the
+  host sends them the **Copy link for a friend far away** link (the window explains the steps). The code is what lets
   someone in; being on the network only shows that a playdate exists.
 - Nothing from your screen, files or keyboard is ever shared: only names, the animal, and where your
   pet is and what it is doing. With no playdate, TigerPet does not use the network at all.
@@ -322,7 +323,7 @@ markings and colours. Contact sheets of every frame are in
 - Packages are unsigned.
 - Windows and macOS have only been exercised in CI. See COMPATIBILITY.md.
 - Playdates: see "Honest limitations" in docs/MULTIPLAYER.md. Notably they need the same Wi-Fi or
-  a VPN, the playdate ends when the host quits, there is no end-to-end encryption, and playdates
+  Tailscale/VPN, the playdate ends when the host quits, there is no end-to-end encryption, and playdates
   have been run for real only on Linux. On Windows and macOS hosting is checked in CI, but the
   system's "allow network access" prompt there has not been seen by a person.
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **Playdates with a friend far away, using Tailscale.** When Tailscale is running, the playdate page
+  has **Copy link for a friend far away** (a link with your Tailscale address). Without it, **Friend
+  far away? Set it up** shows the four steps, and the Join page points a far-away guest to the same
+  help. Hosting is unchanged: still no server to rent.
+
 ## 1.2.0
 
 - **Playdates replace the online setup.** Right-click → Online… → **Start a playdate** runs a small
