@@ -14,8 +14,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from PySide6.QtCore import QPoint, QRect, Qt, Signal
-from PySide6.QtGui import QColor, QFont, QImage, QPainter, QPixmap, QRegion
+from PySide6.QtCore import QPoint, QRect, Qt, QTimer, Signal
+from PySide6.QtGui import QColor, QCursor, QFont, QImage, QPainter, QPixmap, QRegion
 from PySide6.QtWidgets import QWidget
 
 from tigerpet.ui.sprites import alpha_region, to_pixmap
@@ -41,7 +41,8 @@ class Item:
 class StageWindow(QWidget):
     pet_clicked = Signal(str, str, object)      # (uid, "left" | "right", global QPoint)
 
-    def __init__(self, framed: bool = False, on_top: bool = True, use_mask: bool = True):
+    def __init__(self, framed: bool = False, on_top: bool = True, use_mask: bool = True,
+                 follow_cursor: bool = False):
         flags = Qt.WindowType.Tool | Qt.WindowType.WindowDoesNotAcceptFocus
         if framed:
             flags |= Qt.WindowType.WindowTitleHint | Qt.WindowType.WindowCloseButtonHint
@@ -57,6 +58,13 @@ class StageWindow(QWidget):
         self._regions: dict[tuple, QRegion] = {}
         self._hits: list[tuple[str, QRegion]] = []
         self._mask = QRegion()
+        # Without a mask (macOS, Windows) the see-through band would swallow every click over it:
+        # it ignores the mouse unless the pointer is over a friend's pet.
+        self.follow_cursor = follow_cursor and not framed and not self.use_mask
+        self._through: bool | None = None               # unknown until the first check after showing
+        self._track_timer = QTimer(self)
+        self._track_timer.setInterval(60)
+        self._track_timer.timeout.connect(self._track_cursor)
         if not framed:
             for attr in (Qt.WidgetAttribute.WA_TranslucentBackground, Qt.WidgetAttribute.WA_NoSystemBackground):
                 self.setAttribute(attr, True)
@@ -140,6 +148,34 @@ class StageWindow(QWidget):
             if drawn != self._mask:
                 self._mask = drawn
                 self.setMask(drawn)
+
+    # ------------------------------------------------------------- pass clicks through
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        if self.follow_cursor:
+            # set on the first check, once the window is really on screen: some systems ignore
+            # the flag on a window that is still being shown
+            self._through = None
+            self._track_timer.start()
+
+    def hideEvent(self, event) -> None:
+        self._track_timer.stop()
+        super().hideEvent(event)
+
+    def passes_clicks_through(self) -> bool:
+        return bool(self._through)
+
+    def _set_through(self, through: bool) -> None:
+        handle = self.windowHandle()
+        if handle is None:
+            return
+        handle.setFlag(Qt.WindowType.WindowTransparentForInput, through)
+        self._through = through
+
+    def _track_cursor(self) -> None:
+        over_pet = self.pet_at(self.mapFromGlobal(QCursor.pos())) is not None
+        if self._through is None or over_pet == self._through:
+            self._set_through(not over_pet)
 
     def pet_at(self, point: QPoint) -> str | None:
         """The friend's pet drawn at ``point`` (stage coordinates), if any; the front one wins."""

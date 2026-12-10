@@ -4,8 +4,9 @@
   ``~/Library/LaunchAgents`` (no admin rights, removable at any time).
 * Fullscreen detection is not implemented in V1 (it needs the Quartz
   window list); the setting is shown as unsupported.
-* Clicks on transparent pixels of a non-opaque borderless window pass
-  through, so no input mask is needed.
+* There is no X11-style input mask. The party band (stage.py) ignores the
+  mouse except while the pointer is over a friend's pet, because clicks on
+  its see-through parts are not reliably passed to the apps below.
 """
 
 from __future__ import annotations

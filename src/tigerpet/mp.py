@@ -802,8 +802,10 @@ class MultiplayerController:
     # ------------------------------------------------------------ stage draw
     def _ensure_stage(self):
         if self.stage is None:
+            use_mask = self.app.window.use_mask
+            # macOS and Windows: no mask, so the band ignores the mouse except over a friend's pet
             self.stage = StageWindow(framed=not self.app.can_move, on_top=self.settings.always_on_top,
-                                     use_mask=self.app.window.use_mask)
+                                     use_mask=use_mask, follow_cursor=not use_mask)
             self.stage.pet_clicked.connect(self._stage_click)
             self.art = WorldArt()
         return self.stage
