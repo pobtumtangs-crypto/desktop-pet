@@ -98,7 +98,10 @@ without TLS or `TRUST_PROXY`. Alternatively give uvicorn certificates directly:
 
 - `TIGERPET_REGISTRATION_KEY=somethingsecret`: new accounts then need that key
   (give it to your friends); or `TIGERPET_ALLOW_REGISTRATION=0` once everyone has
-  an account.
+  an account. Note that, as in a playdate, the code of an open room ("anyone with the code")
+  also works in place of the key: whoever starts such a room can bring friends who have no
+  account yet. Wrong codes count as failed attempts per IP. To allow only the key, turn
+  registration off with `TIGERPET_ALLOW_REGISTRATION=0` once your group has joined.
 - `TIGERPET_MAX_USERS`, `TIGERPET_REGISTER_PER_HOUR` (per IP),
   `TIGERPET_MAX_CONNECTIONS` bound abuse. Failed sign-ins are rate-limited per IP.
 - Firewall everything except 80/443; do not expose port 8765 directly.

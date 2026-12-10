@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import re
 import sys
+from html import escape
 import threading
 from dataclasses import replace
 
@@ -111,8 +112,16 @@ class _Scanner(QObject):
     found = Signal(object)
 
 
-def _small(text: str = "") -> QLabel:
+def _plain(text: str = "") -> QLabel:
+    """A label that shows text exactly as typed: names and messages from other people are never
+    read as formatting (Qt would otherwise render "<h1>…" as HTML)."""
     label = QLabel(text)
+    label.setTextFormat(Qt.TextFormat.PlainText)
+    return label
+
+
+def _small(text: str = "") -> QLabel:
+    label = _plain(text)
     label.setWordWrap(True)
     label.setStyleSheet("font-size: 11px;")
     return label
@@ -185,7 +194,7 @@ class MultiplayerWindow(QWidget):
         lay.setSpacing(10)
         top = QHBoxLayout()
         self.face = QLabel()
-        self.name_label = QLabel()
+        self.name_label = _plain()
         self.name_label.setStyleSheet("font-size: 16px; font-weight: bold;")
         self.rename_btn = QPushButton("Change")
         self.rename_btn.setFlat(True)
@@ -204,7 +213,7 @@ class MultiplayerWindow(QWidget):
         lay.addWidget(self.start_btn)
         lay.addWidget(self.start_reason)
         lay.addWidget(self.join_btn)
-        self.notice = QLabel()
+        self.notice = _plain()
         self.notice.setWordWrap(True)
         self.notice.setStyleSheet("font-weight: bold;")
         lay.addWidget(self.notice)
@@ -240,7 +249,7 @@ class MultiplayerWindow(QWidget):
         self.link_edit.setPlaceholderText("tigerpet://…")
         self.link_edit.returnPressed.connect(self._join)
         lay.addWidget(self.link_edit)
-        self.join_error = QLabel()
+        self.join_error = _plain()
         self.join_error.setWordWrap(True)
         lay.addWidget(self.join_error)
         buttons = QHBoxLayout()
@@ -262,10 +271,10 @@ class MultiplayerWindow(QWidget):
         lay = QVBoxLayout(w)
         lay.setSpacing(8)
         top = QHBoxLayout()
-        self.title = QLabel()
+        self.title = _plain()
         self.title.setStyleSheet("font-size: 16px; font-weight: bold;")
         self.status_dot = QLabel("●")
-        self.status = QLabel()
+        self.status = _plain()
         top.addWidget(self.title, 1)
         top.addWidget(self.status_dot)
         top.addWidget(self.status)
@@ -706,7 +715,7 @@ class MultiplayerWindow(QWidget):
         self.title.setText(title)
         self.setWindowTitle(title)
         code = pd.get("code") or (room or {}).get("code", "")
-        self.code_label.setText(f"Code  <b style='font-size:16px; letter-spacing:2px'>{code}</b>" if code
+        self.code_label.setText(f"Code  <b style='font-size:16px; letter-spacing:2px'>{escape(code)}</b>" if code
                                 else "Getting your code…" if pd else "")
         self.code_row.setVisible(bool(pd) or room is not None)
         self.copy_link.setVisible(bool(pd))
@@ -753,7 +762,7 @@ class MultiplayerWindow(QWidget):
             icon = QLabel()
             icon.setPixmap(self._icon(m["skin"]))
             self.here_row.addWidget(icon)
-            self.here_row.addWidget(QLabel(name))
+            self.here_row.addWidget(_plain(name))
         self.here_row.addStretch(1)
 
     def _fill_chat(self) -> None:
@@ -820,7 +829,7 @@ class MultiplayerWindow(QWidget):
         self.no_friends.setVisible(self.friends_list.count() == 0)
         self.friends_list.setMaximumHeight(min(110, 8 + 22 * max(1, self.friends_list.count())))
         self.people_here.setMaximumHeight(min(60, 8 + 22 * max(1, self.people_here.count())))
-        self.my_code.setText(f"Your code: <b>{st.you.get('code', '—')}</b>")
+        self.my_code.setText(f"Your code: <b>{escape(str(st.you.get('code', '—')))}</b>")
 
     def _keep(self, lst: QListWidget, build) -> None:
         current = lst.currentItem()

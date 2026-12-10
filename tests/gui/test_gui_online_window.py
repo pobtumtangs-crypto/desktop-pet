@@ -228,3 +228,24 @@ def test_delete_my_online_data_forgets_accounts_and_playdates(make_app, yes):
     assert wait_for(lambda: ben.mp.status == "off", 4000)
     assert not ben.mp.store.path.exists() and ben.mp.recent.load() == []
     assert win.page() == "welcome"
+
+
+def test_other_peoples_names_and_messages_are_shown_as_plain_text(make_app, yes):
+    """A name or message like <h1>…</h1> must show as typed, never as formatting."""
+    from PySide6.QtCore import Qt
+    from PySide6.QtWidgets import QLabel
+    mia = make_app("Mia", skin="bunny")
+    start_from_window(mia)
+    ben = make_app("<h1>Ben</h1>", x=1200.0)
+    guest = ben.ensure_mp()
+    assert guest.join_playdate("127.0.0.1", mia.mp.playdate["port"], mia.mp.playdate["code"]) is None
+    assert wait_for(lambda: len(mia.mp.state.room["members"]) == 2, 15000)
+    guest.send({"t": "say", "to": uid(mia), "text": "<font size=40>hi</font>"})
+    mwin, bwin = window(mia), window(ben)
+    assert wait_for(lambda: "<font" in mwin.toast_line.text(), 4000)
+    pump(100)
+    for win in (mwin, bwin):
+        rich = [w.text() for w in win.findChildren(QLabel)
+                if "<" in w.text() and ("Ben</h1>" in w.text() or "<font" in w.text() or "Mia" in w.text())
+                and w.textFormat() != Qt.TextFormat.PlainText]
+        assert rich == [], rich

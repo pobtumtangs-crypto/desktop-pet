@@ -119,6 +119,7 @@ class OnlineSettingsDialog(QDialog):
         self.connect_btn = QPushButton("Connect")
         self.connect_btn.clicked.connect(self._connect)
         self.adv_status = QLabel()
+        self.adv_status.setTextFormat(Qt.TextFormat.PlainText)
         self.adv_status.setWordWrap(True)
         self.adv_status.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         row.addWidget(self.adv_status, 1)
