@@ -1,48 +1,128 @@
-"""The online window: Friends, Rooms, Activities and Settings tabs.
+"""The Online window: start or join a playdate, then a small panel while you are in one.
 
-Online play is opt-in. While it is off (or the server is unreachable) every tab except
-Settings is disabled and the pet carries on exactly as before. The Disconnect button is
-always one click away and always works.
+Not in a playdate it is two big buttons. In a playdate it shows the code, an invite link, who is
+here, and three folded sections (Chat, Together, Friends). Privacy, blocking, deleting your data
+and connecting to a real server live in the separate ⚙ Settings dialog.
 """
 
 from __future__ import annotations
 
+import re
+import sys
+import threading
 from dataclasses import replace
 
-from PySide6.QtCore import QTimer, Qt
-from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFormLayout, QGridLayout, QGroupBox, QHBoxLayout,
-                               QLabel, QLineEdit, QListWidget, QListWidgetItem, QMessageBox, QPlainTextEdit,
-                               QPushButton, QSpinBox, QTabWidget, QVBoxLayout, QWidget)
+from PySide6.QtCore import QObject, QTimer, Qt, Signal
+from PySide6.QtGui import QPixmap
+from PySide6.QtWidgets import (QApplication, QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
+                               QListWidget, QListWidgetItem, QMenu, QMessageBox, QPlainTextEdit, QPushButton,
+                               QSpinBox, QToolButton, QVBoxLayout, QWidget)
 
-from tigerpet.config import MP_INVITES, MP_VISITS
+from tigerpet.net.invite import InviteError, make_link, parse_code, parse_link
+from tigerpet.ui.online_settings import OnlineSettingsDialog, Section
 from tigerpet_net.friendship import level_name
-from tigerpet_net.protocol import ACCESS_MODES, EMOTES, GIFT_ITEMS, MAX_TEXT
+from tigerpet_net.protocol import MAX_TEXT
 
-ACTIVITIES = (("pomodoro", "Pomodoro together", True), ("movie", "Quiet movie mode", True),
-              ("group_sleep", "Group nap", False), ("group_dance", "Group dance", False),
-              ("celebrate", "Celebration", False), ("photo", "Group photo", False), ("toy", "Shared toy", False))
+ACTIVITIES = (("group_dance", "Dance together", False), ("group_sleep", "Nap together", False),
+              ("celebrate", "Celebrate", False), ("photo", "Group photo", False), ("toy", "Play with a toy", False),
+              ("pomodoro", "Focus timer", True), ("movie", "Quiet movie time", True))
+FIREWALL_TEXT = ("Your computer may ask whether TigerPet can use the network. Choose Allow (for private "
+                 "networks) so friends on your Wi-Fi can join your playdate.")
+HINT = ("Friends need to be on the same Wi-Fi.\n"
+        "Nothing from your screen, files or keyboard is ever shared.")
+SCAN_EVERY_MS = 3000
+BIG = "QPushButton { font-size: 15px; padding: 10px; }"
 
 
-def _list(selection_mode=QListWidget.SelectionMode.SingleSelection, height: int = 110) -> QListWidget:
-    w = QListWidget()
-    w.setSelectionMode(selection_mode)
-    w.setMaximumHeight(height)
-    return w
+def friendly_error(text: str) -> str:
+    """Turn a technical failure into something a person can act on."""
+    t = (text or "").lower()
+    if "needs its code" in t or "code is wrong" in t or "no such room" in t or "no_such_room" in t:
+        return "That code didn't work. Check it with your friend – it changes each time a playdate starts."
+    if "too many" in t:
+        return "Too many tries. Wait a few minutes, then try again."
+    if "is full" in t:
+        return "That playdate is full."
+    if "could not reach" in t or "refused" in t or "timed out" in t or "unreachable" in t:
+        return "Couldn't reach that playdate. Check you're on the same Wi-Fi and it's still running."
+    text = re.sub(r"\b[a-z][a-z0-9+.-]*://\S+", "the playdate", text or "")
+    return (text[:1].upper() + text[1:]) if text else "Something went wrong."
 
 
-def _selected_id(lst: QListWidget) -> str | None:
-    item = lst.currentItem()
-    return item.data(Qt.ItemDataRole.UserRole) if item else None
+def status_words(ctl) -> str:
+    status, detail, role = ctl.status, ctl.detail or "", (ctl.playdate or {}).get("role")
+    if status == "online":
+        return "Connected"
+    if status == "reconnecting":
+        return "Lost connection – trying again…"
+    if status == "connecting":
+        if role == "host":
+            return "Starting…"
+        if role == "guest":
+            return "Joining…"
+        return (detail[:1].upper() + detail[1:]) if detail else "Connecting…"
+    if status == "error":
+        return friendly_error(detail)
+    return (detail[:1].upper() + detail[1:]) if detail else ""
 
 
 def show_online_window(app) -> None:
     ctl = app.ensure_mp()
     if ctl.window is None:
         ctl.window = MultiplayerWindow(ctl)
+        ctl.window.refresh()
+        ctl.window.fit()
     ctl.window.refresh()
     ctl.window.show()
     ctl.window.raise_()
     ctl.window.activateWindow()
+
+
+class _Pages(QWidget):
+    """One page on show at a time. Hidden pages take no room, so the window fits the page on show
+    (a QStackedWidget always takes the room of its largest page)."""
+
+    def __init__(self):
+        super().__init__()
+        self._lay = QVBoxLayout(self)
+        self._lay.setContentsMargins(0, 0, 0, 0)
+        self._current = None
+
+    def addWidget(self, w: QWidget) -> None:
+        self._lay.addWidget(w)
+        if self._current is None:
+            self._current = w
+        else:
+            w.hide()
+
+    def currentWidget(self):
+        return self._current
+
+    def setCurrentWidget(self, w: QWidget) -> None:
+        if w is self._current:
+            return
+        if self._current is not None:
+            self._current.hide()
+        self._current = w
+        w.show()
+
+
+class _Scanner(QObject):
+    found = Signal(object)
+
+
+def _small(text: str = "") -> QLabel:
+    label = QLabel(text)
+    label.setWordWrap(True)
+    label.setStyleSheet("font-size: 11px;")
+    return label
+
+
+def _row_widget(layout) -> QWidget:
+    layout.setContentsMargins(0, 0, 0, 0)
+    w = QWidget()
+    w.setLayout(layout)
+    return w
 
 
 class MultiplayerWindow(QWidget):
@@ -50,42 +130,514 @@ class MultiplayerWindow(QWidget):
         super().__init__(None, Qt.WindowType.Window)
         self.ctl = ctl
         self.app = ctl.app
+        self.platform = sys.platform
+        self.settings_dialog = None
+        self._join_open = False
+        self._scanning = False
+        self._scan_results: list = []
+        self._here: list[str] = []
+        self._here_key = None
+        self._icons: dict[str, QPixmap] = {}
+        import tigerpet.net.host as host
+        self._can_host = host.available()
         self.setWindowTitle("TigerPet Online")
         self.setWindowIcon(self.app.icon)
-        self.setMinimumWidth(430)
+        self.setMinimumWidth(380)
         root = QVBoxLayout(self)
-        top = QHBoxLayout()
-        self.status = QLabel()
-        self.status.setStyleSheet("font-weight: bold;")
-        self.toggle = QPushButton("Disconnect")
-        self.toggle.clicked.connect(self._toggle_connection)
-        top.addWidget(self.status, 1)
-        top.addWidget(self.toggle)
-        root.addLayout(top)
-        self.banner = QLabel()
-        self.banner.setWordWrap(True)
-        root.addWidget(self.banner)
-        self.tabs = QTabWidget()
-        root.addWidget(self.tabs)
-        self._build_friends()
-        self._build_rooms()
-        self._build_activities()
-        self._build_settings()
-        self.log_line = QLabel()
-        self.log_line.setWordWrap(True)
-        root.addWidget(self.log_line)
-        ctl.listen(self._on_event)
+        self.stack = _Pages()
+        root.addWidget(self.stack)
+        self._build_welcome()
+        self._build_join()
+        self._build_playdate()
+        foot = QHBoxLayout()
+        self.toast_line = _small()
+        self.settings_btn = QPushButton("⚙ Settings")
+        self.settings_btn.setFlat(True)
+        self.settings_btn.clicked.connect(self.open_settings)
+        foot.addWidget(self.toast_line, 1)
+        foot.addWidget(self.settings_btn, 0, Qt.AlignmentFlag.AlignRight)
+        root.addLayout(foot)
+        self._scanner = _Scanner()
+        self._scanner.found.connect(self._scanned)
+        self.scan_timer = QTimer(self)
+        self.scan_timer.setInterval(SCAN_EVERY_MS)
+        self.scan_timer.timeout.connect(self._scan)
         self._pending = False
+        ctl.listen(self._on_event)
         self.tick = QTimer(self)
         self.tick.setInterval(1000)
         self.tick.timeout.connect(self._update_status)
         self.tick.start()
         self.refresh()
 
-    # ------------------------------------------------------------------ events
+    # ================================================================ pages
+    def page(self) -> str:
+        ctl = self.ctl
+        if self._join_open and not ctl.state.in_room and ctl.playdate.get("role") != "host":
+            return "join"
+        if ctl.playdate or ctl.hosting is not None or ctl.status in ("online", "connecting", "reconnecting"):
+            return "playdate"
+        return "welcome"
+
+    def _build_welcome(self) -> None:
+        w = QWidget()
+        lay = QVBoxLayout(w)
+        lay.setSpacing(10)
+        top = QHBoxLayout()
+        self.face = QLabel()
+        self.name_label = QLabel()
+        self.name_label.setStyleSheet("font-size: 16px; font-weight: bold;")
+        self.rename_btn = QPushButton("Change")
+        self.rename_btn.setFlat(True)
+        self.rename_btn.clicked.connect(self._rename)
+        top.addWidget(self.face)
+        top.addWidget(self.name_label, 1)
+        top.addWidget(self.rename_btn)
+        lay.addLayout(top)
+        self.start_btn = QPushButton("Start a playdate")
+        self.start_btn.setStyleSheet(BIG)
+        self.start_btn.clicked.connect(self._start)
+        self.start_reason = _small()
+        self.join_btn = QPushButton("Join a playdate")
+        self.join_btn.setStyleSheet(BIG)
+        self.join_btn.clicked.connect(self._open_join)
+        lay.addWidget(self.start_btn)
+        lay.addWidget(self.start_reason)
+        lay.addWidget(self.join_btn)
+        self.notice = QLabel()
+        self.notice.setWordWrap(True)
+        self.notice.setStyleSheet("font-weight: bold;")
+        lay.addWidget(self.notice)
+        self.hint = _small(HINT)
+        lay.addWidget(self.hint)
+        lay.addStretch(1)
+        self.stack.addWidget(w)
+        self.welcome_page = w
+
+    def _build_join(self) -> None:
+        w = QWidget()
+        lay = QVBoxLayout(w)
+        head = QLabel("Join a playdate")
+        head.setStyleSheet("font-size: 16px; font-weight: bold;")
+        lay.addWidget(head)
+        lay.addWidget(_small("Playdates on this Wi-Fi:"))
+        self.found = QListWidget()
+        self.found.setMaximumHeight(110)
+        lay.addWidget(self.found)
+        self.searching = _small("Looking…")
+        lay.addWidget(self.searching)
+        row = QHBoxLayout()
+        row.addWidget(QLabel("Code"))
+        self.code_edit = QLineEdit()
+        self.code_edit.setPlaceholderText("e.g. K7MPQ2")
+        self.code_edit.setMaxLength(9)
+        self.code_edit.setStyleSheet("font-size: 15px; letter-spacing: 2px;")
+        self.code_edit.returnPressed.connect(self._join)
+        row.addWidget(self.code_edit, 1)
+        lay.addLayout(row)
+        lay.addWidget(_small("Not listed? Paste the invite link your friend sent:"))
+        self.link_edit = QLineEdit()
+        self.link_edit.setPlaceholderText("tigerpet://…")
+        self.link_edit.returnPressed.connect(self._join)
+        lay.addWidget(self.link_edit)
+        self.join_error = QLabel()
+        self.join_error.setWordWrap(True)
+        lay.addWidget(self.join_error)
+        buttons = QHBoxLayout()
+        self.back_btn = QPushButton("Back")
+        self.back_btn.clicked.connect(self._close_join)
+        self.join_go = QPushButton("Join")
+        self.join_go.setDefault(True)
+        self.join_go.setStyleSheet(BIG)
+        self.join_go.clicked.connect(self._join)
+        buttons.addWidget(self.back_btn)
+        buttons.addWidget(self.join_go, 1)
+        lay.addLayout(buttons)
+        lay.addStretch(1)
+        self.stack.addWidget(w)
+        self.join_page = w
+
+    def _build_playdate(self) -> None:
+        w = QWidget()
+        lay = QVBoxLayout(w)
+        lay.setSpacing(8)
+        top = QHBoxLayout()
+        self.title = QLabel()
+        self.title.setStyleSheet("font-size: 16px; font-weight: bold;")
+        self.status_dot = QLabel("●")
+        self.status = QLabel()
+        top.addWidget(self.title, 1)
+        top.addWidget(self.status_dot)
+        top.addWidget(self.status)
+        lay.addLayout(top)
+        coderow = QHBoxLayout()
+        self.code_label = QLabel()
+        self.code_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.copy_link = QPushButton("Copy invite link")
+        self.copy_link.clicked.connect(self._copy_link)
+        coderow.addWidget(self.code_label, 1)
+        coderow.addWidget(self.copy_link)
+        self.code_row = _row_widget(coderow)
+        lay.addWidget(self.code_row)
+        # a real server (Advanced) without a playdate: start or join a room by its code
+        srow = QHBoxLayout()
+        self.room_code_edit = QLineEdit()
+        self.room_code_edit.setPlaceholderText("Room code")
+        self.room_code_edit.setMaxLength(9)
+        join_room = QPushButton("Join room")
+        join_room.clicked.connect(self._join_server_room)
+        new_room = QPushButton("Start a room")
+        new_room.clicked.connect(lambda: self.ctl.send({"t": "room_create", "access": "code",
+                                                        "name": f"{self.app.settings.name}'s room"[:24]}))
+        srow.addWidget(self.room_code_edit, 1)
+        srow.addWidget(join_room)
+        srow.addWidget(new_room)
+        self.server_row = _row_widget(srow)
+        lay.addWidget(self.server_row)
+        self.here_row = QHBoxLayout()
+        self.here_row.setSpacing(6)
+        lay.addWidget(_row_widget(self.here_row))
+        line = QFrame()
+        line.setFrameShape(QFrame.Shape.HLine)
+        line.setFrameShadow(QFrame.Shadow.Sunken)
+        lay.addWidget(line)
+        self.chat = Section("Chat", self._build_chat())
+        self.together = Section("Together", self._build_together())
+        self.friends = Section("Friends", self._build_friends())
+        for sec in (self.chat, self.together, self.friends):
+            lay.addWidget(sec)
+        bottom = QHBoxLayout()
+        self.home_btn = QPushButton("Go home")
+        self.home_btn.clicked.connect(self.ctl.return_home)
+        self.leave_btn = QPushButton("Leave")
+        self.leave_btn.clicked.connect(self._leave)
+        bottom.addWidget(self.home_btn)
+        bottom.addStretch(1)
+        bottom.addWidget(self.leave_btn)
+        lay.addLayout(bottom)
+        lay.addStretch(1)
+        self.stack.addWidget(w)
+        self.playdate_page = w
+
+    def _build_chat(self) -> QWidget:
+        w = QWidget()
+        lay = QVBoxLayout(w)
+        lay.setContentsMargins(16, 0, 0, 0)
+        self.chat_log = QPlainTextEdit()
+        self.chat_log.setReadOnly(True)
+        self.chat_log.setMaximumHeight(110)
+        lay.addWidget(self.chat_log)
+        row = QHBoxLayout()
+        self.chat_to = QComboBox()
+        self.chat_edit = QLineEdit()
+        self.chat_edit.setMaxLength(MAX_TEXT)
+        self.chat_edit.setPlaceholderText("Say something nice")
+        self.chat_edit.returnPressed.connect(self._send_chat)
+        self.chat_send = QPushButton("Send")
+        self.chat_send.clicked.connect(self._send_chat)
+        row.addWidget(self.chat_to)
+        row.addWidget(self.chat_edit, 1)
+        row.addWidget(self.chat_send)
+        lay.addLayout(row)
+        return w
+
+    def _build_together(self) -> QWidget:
+        w = QWidget()
+        lay = QVBoxLayout(w)
+        lay.setContentsMargins(16, 0, 0, 0)
+        self.together_note = _small()
+        lay.addWidget(self.together_note)
+        grid = QGridLayout()
+        self.activity_buttons: dict[str, QPushButton] = {}
+        for i, (kind, label, timed) in enumerate(ACTIVITIES):
+            b = QPushButton(label)
+            b.clicked.connect(lambda _=False, k=kind, t=timed: self._start_activity(k, t))
+            grid.addWidget(b, i // 2, i % 2)
+            self.activity_buttons[kind] = b
+        lay.addLayout(grid)
+        row = QHBoxLayout()
+        row.addWidget(QLabel("Timers last"))
+        self.minutes = QSpinBox()
+        self.minutes.setRange(1, 60)
+        self.minutes.setValue(25)
+        self.minutes.setSuffix(" min")
+        row.addWidget(self.minutes)
+        row.addStretch(1)
+        self.stop_btn = QPushButton("Stop")
+        self.stop_btn.clicked.connect(lambda: self.ctl.send({"t": "activity", "op": "cancel"}))
+        row.addWidget(self.stop_btn)
+        lay.addLayout(row)
+        return w
+
+    def _build_friends(self) -> QWidget:
+        w = QWidget()
+        lay = QVBoxLayout(w)
+        lay.setContentsMargins(16, 0, 0, 0)
+        self.requests_label = QLabel("Waiting for you")
+        lay.addWidget(self.requests_label)
+        self.requests = QListWidget()
+        self.requests.setMaximumHeight(70)
+        lay.addWidget(self.requests)
+        rrow = QHBoxLayout()
+        self.accept_btn = QPushButton("Accept")
+        self.accept_btn.clicked.connect(lambda: self._answer(True))
+        self.decline_btn = QPushButton("No thanks")
+        self.decline_btn.clicked.connect(lambda: self._answer(False))
+        rrow.addWidget(self.accept_btn)
+        rrow.addWidget(self.decline_btn)
+        self.requests_row = _row_widget(rrow)
+        lay.addWidget(self.requests_row)
+        self.people_label = QLabel("Here, not friends yet")
+        lay.addWidget(self.people_label)
+        prow = QHBoxLayout()
+        self.people_here = QListWidget()
+        self.people_here.setMaximumHeight(60)
+        self.befriend_btn = QPushButton("Be friends")
+        self.befriend_btn.clicked.connect(self._befriend)
+        prow.addWidget(self.people_here, 1)
+        prow.addWidget(self.befriend_btn, 0, Qt.AlignmentFlag.AlignTop)
+        self.people_row = _row_widget(prow)
+        lay.addWidget(self.people_row)
+        lay.addWidget(QLabel("Friends"))
+        self.no_friends = _small("No friends yet. Tap Be friends next to someone here, or add a friend code.")
+        lay.addWidget(self.no_friends)
+        frow = QHBoxLayout()
+        self.friends_list = QListWidget()
+        self.friends_list.setMaximumHeight(110)
+        self.friend_more = QToolButton()
+        self.friend_more.setText("…")
+        self.friend_more.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        more = QMenu(self.friend_more)
+        for label, fn in (("Invite to this playdate", lambda: self._to_friend("invite")),
+                          ("Ask to visit their desktop", lambda: self._to_friend("visit_request")),
+                          ("Invite their pet to my desktop", lambda: self._to_friend("visit_invite")),
+                          ("Mute", lambda: self._to_friend("mute")),
+                          ("Block…", self._block), ("Remove friend…", self._remove)):
+            more.addAction(label, fn)
+        self.friend_more.setMenu(more)
+        frow.addWidget(self.friends_list, 1)
+        frow.addWidget(self.friend_more, 0, Qt.AlignmentFlag.AlignTop)
+        self.friends_row = _row_widget(frow)
+        lay.addWidget(self.friends_row)
+        crow = QHBoxLayout()
+        self.my_code = QLabel()
+        self.my_code.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.add_code = QLineEdit()
+        self.add_code.setPlaceholderText("Friend code")
+        self.add_code.setMaxLength(9)
+        add = QPushButton("Add")
+        add.clicked.connect(self._add_by_code)
+        crow.addWidget(self.my_code, 1)
+        crow.addWidget(self.add_code)
+        crow.addWidget(add)
+        lay.addLayout(crow)
+        return w
+
+    # ================================================================ actions
+    def _rename(self) -> None:
+        self.app.rename()
+        self.refresh()
+
+    def _start(self) -> None:
+        if self.platform in ("win32", "darwin") and not self.app.settings.mp_firewall_noted:
+            QMessageBox.information(self, "One quick thing", FIREWALL_TEXT)
+            self.app.apply_settings(replace(self.app.settings, mp_firewall_noted=True))
+        why = self.ctl.start_playdate()
+        self.notice.setText(friendly_error(why) if why else "")
+        self.refresh()
+
+    def _open_join(self) -> None:
+        self._join_open = True
+        self.join_error.setText("")
+        self._scan_results = []
+        self._fill_found()
+        self.refresh()
+        self._scan()
+        self.scan_timer.start()
+
+    def _close_join(self) -> None:
+        self._join_open = False
+        self.scan_timer.stop()
+        self.refresh()
+
+    def _join(self) -> None:
+        link = self.link_edit.text().strip()
+        try:
+            if link:
+                host, port, code = parse_link(link)
+            else:
+                code = parse_code(self.code_edit.text())
+                item = self.found.currentItem()
+                if item is None:
+                    self.join_error.setText("Pick a playdate from the list, or paste the invite link.")
+                    return
+                host, port = item.data(Qt.ItemDataRole.UserRole)
+        except InviteError as exc:
+            self.join_error.setText(friendly_error(str(exc)))
+            return
+        why = self.ctl.join_playdate(host, port, code)
+        self.join_error.setText(friendly_error(why) if why else "")
+        if not why:
+            self.searching.setText("Joining…")
+        self.refresh()
+
+    def _join_server_room(self) -> None:
+        try:
+            code = parse_code(self.room_code_edit.text())
+        except InviteError as exc:
+            self.toast_line.setText(str(exc))
+            return
+        self.ctl.send({"t": "room_join", "code": code})
+        self.room_code_edit.clear()
+
+    def _leave(self) -> None:
+        ctl, st = self.ctl, self.ctl.state
+        role = ctl.playdate.get("role")
+        if role == "host" or ctl.hosting is not None:
+            if QMessageBox.question(self, "End playdate", "End the playdate for everyone?"
+                                    ) == QMessageBox.StandardButton.Yes:
+                ctl.end_playdate()
+        elif role == "guest":
+            ctl.leave()
+        elif st.in_room:
+            ctl.send({"t": "room_close" if st.is_host else "room_leave"})
+        else:
+            ctl.disconnect()
+            self.app.apply_settings(replace(self.app.settings, mp_enabled=False))
+        self.refresh()
+
+    def _copy_link(self) -> None:
+        from tigerpet.net.host import lan_address
+        pd = self.ctl.playdate
+        if not pd.get("code"):
+            return
+        host = lan_address() if pd.get("role") == "host" else pd["host"]
+        QApplication.clipboard().setText(make_link(host, pd["port"], pd["code"]))
+        self.copy_link.setText("Copied ✓")
+        QTimer.singleShot(1500, lambda: self.copy_link.setText("Copy invite link"))
+
+    def open_settings(self) -> None:
+        if self.settings_dialog is None:
+            self.settings_dialog = OnlineSettingsDialog(self.ctl, self)
+        self.settings_dialog.refresh()
+        self.settings_dialog.show()
+        self.settings_dialog.raise_()
+
+    def _send_chat(self) -> None:
+        text = self.chat_edit.text().strip()
+        target = self.chat_to.currentData()
+        if not text or target is None:
+            return
+        st = self.ctl.state
+        targets = [m["id"] for m in st.other_members()] if target == "*" else [target]
+        for uid in targets:
+            self.ctl.send({"t": "say", "to": uid, "text": text})
+        st.chat.append({"from": st.you.get("id"), "name": "You", "text": text, "mine": True})
+        self.chat_edit.clear()
+        self._fill_chat()
+
+    def _start_activity(self, kind: str, timed: bool) -> None:
+        msg = {"t": "activity", "op": "start", "kind": kind}
+        if timed:
+            msg["minutes"] = self.minutes.value()
+        self.ctl.send(msg)
+
+    def _answer(self, yes: bool) -> None:
+        item = self.requests.currentItem() or self.requests.item(0)
+        if item is None:
+            return
+        kind, ident = item.data(Qt.ItemDataRole.UserRole)
+        if kind == "friend":
+            self.ctl.send({"t": "friend_accept" if yes else "friend_decline", "user": ident})
+        else:
+            self.ctl.reply_invite(ident, yes)
+
+    def _befriend(self) -> None:
+        item = self.people_here.currentItem() or self.people_here.item(0)
+        if item is not None:
+            self.ctl.send({"t": "friend_request", "user": item.data(Qt.ItemDataRole.UserRole)})
+            self.toast_line.setText(f"Friend request sent to {item.text()}")
+
+    def _selected_friend(self) -> str | None:
+        item = self.friends_list.currentItem()
+        return item.data(Qt.ItemDataRole.UserRole) if item else None
+
+    def _to_friend(self, kind: str) -> None:
+        uid = self._selected_friend()
+        if uid:
+            self.ctl.send({"t": kind, "user": uid})
+
+    def _block(self) -> None:
+        uid = self._selected_friend()
+        if uid and QMessageBox.question(self, "Block", "Block this person? They are removed from your friends "
+                                                      "and can't reach you any more.") == QMessageBox.StandardButton.Yes:
+            self.ctl.send({"t": "block", "user": uid})
+
+    def _remove(self) -> None:
+        uid = self._selected_friend()
+        if uid and QMessageBox.question(self, "Remove friend", "Remove this friend?") == QMessageBox.StandardButton.Yes:
+            self.ctl.send({"t": "friend_remove", "user": uid})
+
+    def _add_by_code(self) -> None:
+        code = self.add_code.text().strip().upper()
+        if code:
+            self.ctl.send({"t": "friend_request", "code": code})
+            self.add_code.clear()
+
+    # ================================================================ discovery
+    def _scan(self) -> None:
+        if self._scanning or not self._join_open:
+            return
+        self._scanning = True
+        from tigerpet.net.discovery import scan
+
+        def work():
+            try:
+                found = scan(timeout=1.5)
+            except Exception:
+                found = []
+            self._scanner.found.emit(found)
+
+        threading.Thread(target=work, name="tigerpet-scan", daemon=True).start()
+
+    def _scanned(self, found) -> None:
+        self._scanning = False
+        self._scan_results = list(found)
+        if self._join_open:
+            self._fill_found()
+
+    def _fill_found(self) -> None:
+        current = self.found.currentItem()
+        keep = current.data(Qt.ItemDataRole.UserRole) if current else None
+        self.found.clear()
+        seen: set = set()
+        live = {(f.host, f.port) for f in self._scan_results} | {(f.name, f.port) for f in self._scan_results}
+        for p in self.ctl.recent.load():
+            key = (p["host"], p["port"])
+            on = key in live or (p["name"], p["port"]) in live
+            self._add(self.found, f"{p['name']}  ·  {'here now' if on else 'last time'}", key)
+            seen |= {key, (p["name"], p["port"])}
+        for f in self._scan_results:
+            if (f.host, f.port) in seen or (f.name, f.port) in seen:
+                continue
+            seen |= {(f.host, f.port), (f.name, f.port)}
+            self._add(self.found, f.name, (f.host, f.port))
+        for i in range(self.found.count()):
+            if self.found.item(i).data(Qt.ItemDataRole.UserRole) == keep:
+                self.found.setCurrentRow(i)
+        if self.found.currentItem() is None and self.found.count() == 1:
+            self.found.setCurrentRow(0)
+        self.searching.setText("Pick one and type its code." if self.found.count() else "Looking…")
+
+    # ================================================================ events
     def _on_event(self, name: str, payload) -> None:
         if name == "toast":
-            self.log_line.setText(str(payload))
+            self.toast_line.setText(str(payload))
+        elif name == "register_failed":
+            (self.join_error if self._join_open else self.notice).setText(friendly_error(str(payload)))
+        elif name == "room" and self._join_open and self.ctl.state.in_room:
+            self._join_open = False
+            self.scan_timer.stop()
         if not self._pending:
             self._pending = True
             QTimer.singleShot(0, self._deferred)
@@ -94,391 +646,190 @@ class MultiplayerWindow(QWidget):
         self._pending = False
         self.refresh()
 
-    def _toggle_connection(self) -> None:
-        ctl = self.ctl
-        if ctl.status in ("online", "connecting", "reconnecting"):
-            ctl.disconnect()
-        else:
-            self.start_connect()
-        self.refresh()
+    # ================================================================ refresh
+    def fit(self) -> None:
+        """Shrink or grow the window to the page on show."""
+        self.stack.updateGeometry()
+        self.layout().invalidate()
+        self.adjustSize()
 
-    def start_connect(self) -> None:
-        ctl = self.ctl
-        result = ctl.connect()
-        if result == "no_account":
-            ctl.create_account(self.key_edit.text().strip() or None)
-        elif result:
-            self.banner.setText(result)
+    def here_names(self) -> list[str]:
+        return list(self._here)
 
-    # ------------------------------------------------------------------ friends
-    def _build_friends(self) -> None:
-        w = QWidget()
-        lay = QVBoxLayout(w)
-        row = QHBoxLayout()
-        self.my_code = QLabel()
-        self.my_code.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        copy = QPushButton("Copy")
-        copy.clicked.connect(lambda: QApplication.clipboard().setText(self.ctl.state.you.get("code", "")))
-        row.addWidget(self.my_code, 1)
-        row.addWidget(copy)
-        lay.addLayout(row)
-        add = QHBoxLayout()
-        self.code_edit = QLineEdit()
-        self.code_edit.setPlaceholderText("Friend code, e.g. ABCD-2346")
-        self.code_edit.setMaxLength(9)
-        btn = QPushButton("Send request")
-        btn.clicked.connect(self._friend_request)
-        add.addWidget(self.code_edit, 1)
-        add.addWidget(btn)
-        lay.addLayout(add)
-        lay.addWidget(QLabel("Requests"))
-        self.incoming = _list(height=70)
-        lay.addWidget(self.incoming)
-        rrow = QHBoxLayout()
-        for label, kind in (("Accept", "friend_accept"), ("Decline", "friend_decline")):
-            b = QPushButton(label)
-            b.clicked.connect(lambda _=False, k=kind: self._send_user(k, self.incoming))
-            rrow.addWidget(b)
-        lay.addLayout(rrow)
-        lay.addWidget(QLabel("Friends"))
-        self.friends = _list(height=150)
-        lay.addWidget(self.friends)
-        grid = QGridLayout()
-        actions = (("Invite to my room", self._invite_room), ("Ask to visit them", self._ask_visit),
-                   ("Invite to my desktop", self._invite_visit), ("Mute", lambda: self._send_user("mute", self.friends)),
-                   ("Block", self._block), ("Remove", self._remove))
-        for i, (label, fn) in enumerate(actions):
-            b = QPushButton(label)
-            b.clicked.connect(fn)
-            grid.addWidget(b, i // 3, i % 3)
-        lay.addLayout(grid)
-        say = QHBoxLayout()
-        self.say_edit = QLineEdit()
-        self.say_edit.setMaxLength(MAX_TEXT)
-        self.say_edit.setPlaceholderText("Short message to the selected friend")
-        sb = QPushButton("Send")
-        sb.clicked.connect(self._say)
-        self.say_edit.returnPressed.connect(self._say)
-        say.addWidget(self.say_edit, 1)
-        say.addWidget(sb)
-        lay.addLayout(say)
-        self.tabs.addTab(w, "Friends")
+    def _icon(self, skin: str) -> QPixmap:
+        if skin not in self._icons:
+            try:
+                self._icons[skin] = QPixmap.fromImage(self.ctl._skin(skin)[1].tray_icon_image(18))
+            except Exception:
+                self._icons[skin] = QPixmap()
+        return self._icons[skin]
 
-    def _friend_request(self) -> None:
-        code = self.code_edit.text().strip().upper()
-        if code:
-            self.ctl.send({"t": "friend_request", "code": code})
-            self.code_edit.clear()
-
-    def _send_user(self, kind: str, lst: QListWidget) -> None:
-        uid = _selected_id(lst)
-        if uid:
-            self.ctl.send({"t": kind, "user": uid})
-
-    def _invite_room(self) -> None:
-        self._send_user("invite", self.friends)
-
-    def _ask_visit(self) -> None:
-        self._send_user("visit_request", self.friends)
-
-    def _invite_visit(self) -> None:
-        uid = _selected_id(self.friends)
-        if uid:
-            # "send your pet to my desktop" -> I host a visit room; the friend's pet comes over
-            self.ctl.send({"t": "visit_invite", "user": uid})
-
-    def _block(self) -> None:
-        uid = _selected_id(self.friends)
-        if uid and QMessageBox.question(self, "Block", "Block this player? They will be removed from your friends "
-                                                      "and can no longer reach you.") == QMessageBox.StandardButton.Yes:
-            self.ctl.send({"t": "block", "user": uid})
-
-    def _remove(self) -> None:
-        uid = _selected_id(self.friends)
-        if uid and QMessageBox.question(self, "Remove friend", "Remove this friend?") == QMessageBox.StandardButton.Yes:
-            self.ctl.send({"t": "friend_remove", "user": uid})
-
-    def _say(self) -> None:
-        uid, text = _selected_id(self.friends), self.say_edit.text().strip()
-        if uid and text:
-            self.ctl.send({"t": "say", "to": uid, "text": text})
-            self.ctl.state.chat.append({"from": self.ctl.state.you.get("id"), "name": "You", "text": text, "mine": True})
-            self.say_edit.clear()
-            self.log_line.setText(f"You: {text}")
-
-    # -------------------------------------------------------------------- rooms
-    def _build_rooms(self) -> None:
-        w = QWidget()
-        lay = QVBoxLayout(w)
-        lay.addWidget(QLabel("Invitations"))
-        self.invites = _list(height=80)
-        lay.addWidget(self.invites)
-        irow = QHBoxLayout()
-        for label, accept in (("Accept", True), ("Reject", False)):
-            b = QPushButton(label)
-            b.clicked.connect(lambda _=False, a=accept: self._reply(a))
-            irow.addWidget(b)
-        lay.addLayout(irow)
-        self.room_box = QGroupBox("Not in a room")
-        rb = QVBoxLayout(self.room_box)
-        self.room_info = QLabel()
-        self.room_info.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        rb.addWidget(self.room_info)
-        self.members = _list(height=130)
-        rb.addWidget(self.members)
-        host = QHBoxLayout()
-        self.access = QComboBox()
-        for a in ACCESS_MODES:
-            self.access.addItem({"invite": "Invite only", "friends": "My friends", "code": "Anyone with the code"}[a], a)
-        self.access.activated.connect(lambda _i: self.ctl.send({"t": "room_settings", "access": self.access.currentData()}))
-        self.kick = QPushButton("Remove")
-        self.kick.clicked.connect(lambda: self._send_user("room_kick", self.members))
-        self.transfer = QPushButton("Make host")
-        self.transfer.clicked.connect(lambda: self._send_user("room_transfer", self.members))
-        host.addWidget(self.access, 1)
-        host.addWidget(self.kick)
-        host.addWidget(self.transfer)
-        rb.addLayout(host)
-        leave = QHBoxLayout()
-        self.leave_btn = QPushButton("Leave room")
-        self.leave_btn.clicked.connect(lambda: self.ctl.send({"t": "room_leave"}))
-        self.close_btn = QPushButton("Close room")
-        self.close_btn.clicked.connect(lambda: self.ctl.send({"t": "room_close"}))
-        self.home_btn = QPushButton("Return home")
-        self.home_btn.clicked.connect(self.ctl.return_home)
-        leave.addWidget(self.leave_btn)
-        leave.addWidget(self.close_btn)
-        leave.addWidget(self.home_btn)
-        rb.addLayout(leave)
-        lay.addWidget(self.room_box)
-        create = QGroupBox("Start or join")
-        cl = QGridLayout(create)
-        self.room_name = QLineEdit()
-        self.room_name.setPlaceholderText("Room name (optional)")
-        self.room_name.setMaxLength(24)
-        self.create_access = QComboBox()
-        for a in ACCESS_MODES:
-            self.create_access.addItem({"invite": "Invite only", "friends": "My friends", "code": "Anyone with the code"}[a], a)
-        self.create_access.setCurrentIndex(ACCESS_MODES.index("friends"))
-        cb = QPushButton("Create room")
-        cb.clicked.connect(lambda: self.ctl.send({"t": "room_create", "name": self.room_name.text().strip(),
-                                                  "access": self.create_access.currentData()}))
-        self.join_code = QLineEdit()
-        self.join_code.setPlaceholderText("Room code")
-        self.join_code.setMaxLength(6)
-        jb = QPushButton("Join")
-        jb.clicked.connect(lambda: self.ctl.send({"t": "room_join", "code": self.join_code.text().strip().upper()}))
-        cl.addWidget(self.room_name, 0, 0)
-        cl.addWidget(self.create_access, 0, 1)
-        cl.addWidget(cb, 0, 2)
-        cl.addWidget(self.join_code, 1, 0, 1, 2)
-        cl.addWidget(jb, 1, 2)
-        lay.addWidget(create)
-        lay.addStretch(1)
-        self.tabs.addTab(w, "Rooms")
-
-    def _reply(self, accept: bool) -> None:
-        iid = _selected_id(self.invites)
-        if iid:
-            self.ctl.reply_invite(iid, accept)
-
-    # --------------------------------------------------------------- activities
-    def _build_activities(self) -> None:
-        w = QWidget()
-        lay = QVBoxLayout(w)
-        box = QGroupBox("Shared activities (in a room)")
-        grid = QGridLayout(box)
-        self.minutes = QSpinBox()
-        self.minutes.setRange(1, 60)
-        self.minutes.setValue(25)
-        self.minutes.setSuffix(" min")
-        grid.addWidget(QLabel("Length for timers:"), 0, 0)
-        grid.addWidget(self.minutes, 0, 1)
-        self.activity_buttons = []
-        for i, (kind, label, timed) in enumerate(ACTIVITIES):
-            b = QPushButton(label)
-            b.clicked.connect(lambda _=False, k=kind, t=timed: self._start_activity(k, t))
-            grid.addWidget(b, 1 + i // 2, i % 2)
-            self.activity_buttons.append(b)
-        cancel = QPushButton("Stop activity")
-        cancel.clicked.connect(lambda: self.ctl.send({"t": "activity", "op": "cancel"}))
-        grid.addWidget(cancel, 5, 0, 1, 2)
-        lay.addWidget(box)
-        em = QGroupBox("Emotes")
-        eg = QGridLayout(em)
-        for i, name in enumerate(EMOTES):
-            b = QPushButton(name.capitalize())
-            b.clicked.connect(lambda _=False, n=name: self._emote(n))
-            eg.addWidget(b, i // 4, i % 4)
-        lay.addWidget(em)
-        gb = QGroupBox("Gifts (free, just for fun)")
-        gl = QHBoxLayout(gb)
-        self.gift_to = QComboBox()
-        self.gift_item = QComboBox()
-        for it in GIFT_ITEMS:
-            self.gift_item.addItem(it.replace("_", " ").capitalize(), it)
-        send = QPushButton("Give")
-        send.clicked.connect(self._gift)
-        gl.addWidget(self.gift_to, 1)
-        gl.addWidget(self.gift_item)
-        gl.addWidget(send)
-        lay.addWidget(gb)
-        self.scene_log = QPlainTextEdit()
-        self.scene_log.setReadOnly(True)
-        self.scene_log.setMaximumHeight(80)
-        lay.addWidget(self.scene_log)
-        lay.addStretch(1)
-        self.tabs.addTab(w, "Activities")
-
-    def _start_activity(self, kind: str, timed: bool) -> None:
-        msg = {"t": "activity", "op": "start", "kind": kind}
-        if timed:
-            msg["minutes"] = self.minutes.value()
-        self.ctl.send(msg)
-
-    def _emote(self, name: str) -> None:
-        self.ctl.send({"t": "emote", "name": name})
-        me = self.ctl.state.you.get("id")
-        self.ctl.state.emotes[me] = (name, self.ctl.now() + 2.5)
-
-    def _gift(self) -> None:
-        uid = self.gift_to.currentData()
-        if uid:
-            self.ctl.send({"t": "gift", "to": uid, "item": self.gift_item.currentData()})
-
-    # ----------------------------------------------------------------- settings
-    def _build_settings(self) -> None:
-        w = QWidget()
-        lay = QVBoxLayout(w)
-        self.enable = QCheckBox("Turn on online play")
-        self.enable.toggled.connect(self._enable_toggled)
-        lay.addWidget(self.enable)
-        info = QLabel("Online play is optional. When it is on, your pet's name, animal, position and "
-                      "what it is doing are shared with the friends in your rooms through the server below. "
-                      "Nothing from your screen, files or keyboard is ever sent, and other pets cannot control "
-                      "your computer. Everything works offline without it.")
-        info.setWordWrap(True)
-        lay.addWidget(info)
-        form = QFormLayout()
-        self.server_edit = QLineEdit()
-        self.server_edit.setPlaceholderText("https://tigerpet.example.com")
-        self.server_edit.editingFinished.connect(lambda: self._apply(mp_server=self.server_edit.text().strip()))
-        self.key_edit = QLineEdit()
-        self.key_edit.setPlaceholderText("only if the server asks for one")
-        self.insecure = QCheckBox("Allow an unencrypted (http) server on the internet – not recommended")
-        self.insecure.toggled.connect(lambda on: self._apply(mp_allow_insecure=on))
-        self.social = QCheckBox("Let my pet greet and play with other pets by itself")
-        self.social.toggled.connect(lambda on: self._apply(mp_social=on))
-        self.invites_policy = QComboBox()
-        self.invites_policy.addItem("Friends may invite me", "friends")
-        self.invites_policy.addItem("Nobody may invite me", "nobody")
-        self.invites_policy.activated.connect(lambda _i: self._apply(mp_invites=self.invites_policy.currentData()))
-        self.visits_policy = QComboBox()
-        self.visits_policy.addItem("Ask me before a pet visits", "ask")
-        self.visits_policy.addItem("Never allow visits", "nobody")
-        self.visits_policy.activated.connect(lambda _i: self._apply(mp_visits=self.visits_policy.currentData()))
-        form.addRow("Server", self.server_edit)
-        form.addRow("Registration key", self.key_edit)
-        form.addRow(self.insecure)
-        form.addRow(self.social)
-        form.addRow("Invitations", self.invites_policy)
-        form.addRow("Desktop visits", self.visits_policy)
-        lay.addLayout(form)
-        self.blocked = _list(height=70)
-        lay.addWidget(QLabel("Blocked and muted players"))
-        lay.addWidget(self.blocked)
-        ub = QPushButton("Unblock / unmute selected")
-        ub.clicked.connect(self._unblock)
-        lay.addWidget(ub)
-        self.stats = QLabel()
-        lay.addWidget(self.stats)
-        delete = QPushButton("Delete my online account and data…")
-        delete.clicked.connect(self._delete_account)
-        lay.addWidget(delete)
-        lay.addStretch(1)
-        self.tabs.addTab(w, "Settings")
-
-    def _apply(self, **changes) -> None:
-        self.app.apply_settings(replace(self.app.settings, **changes))
-        self.refresh()
-
-    def _enable_toggled(self, on: bool) -> None:
-        if on == self.app.settings.mp_enabled:
-            return
-        self._apply(mp_enabled=on, mp_server=self.server_edit.text().strip() or self.app.settings.mp_server)
-        if on:
-            self.start_connect()
-        else:
-            self.ctl.disconnect()
-        self.refresh()
-
-    def _unblock(self) -> None:
-        item = self.blocked.currentItem()
-        if item:
-            kind, uid = item.data(Qt.ItemDataRole.UserRole)
-            self.ctl.send({"t": kind, "user": uid})
-
-    def _delete_account(self) -> None:
-        if QMessageBox.question(self, "Delete online account",
-                                "This removes your online account, friendships and stored data from the server "
-                                "and from this computer. Your offline pet is not affected. Continue?"
-                                ) == QMessageBox.StandardButton.Yes:
-            self.ctl.delete_account()
-            self.refresh()
-
-    # ------------------------------------------------------------------ refresh
     def _update_status(self) -> None:
-        self.status.setText(self.ctl.status_text())
-        busy = self.ctl.status in ("online", "connecting", "reconnecting")
-        self.toggle.setText("Disconnect" if busy else "Connect")
-        self.toggle.setEnabled(self.app.settings.mp_enabled)
-        c = self.ctl.client
-        if c is not None:
-            self.stats.setText(f"Sent {c.bytes_out / 1024:.1f} KB, received {c.bytes_in / 1024:.1f} KB"
-                               + (f" · {c.latency_ms:.0f} ms" if c.latency_ms is not None else ""))
-        else:
-            self.stats.setText("")
+        ctl = self.ctl
+        words = status_words(ctl)
+        self.status.setText(words)
+        color = {"online": "#3a3", "reconnecting": "#d90", "connecting": "#d90"}.get(ctl.status, "#c33")
+        self.status_dot.setStyleSheet(f"color: {color};")
+        if ctl.status in ("off", "error") and not self._join_open and words and not self.notice.text():
+            self.notice.setText(words)
+            self.notice.setVisible(self.page() == "welcome")
 
     def refresh(self) -> None:
         ctl, st, s = self.ctl, self.ctl.state, self.app.settings
+        page = self.page()
+        current = {"welcome": self.welcome_page, "join": self.join_page, "playdate": self.playdate_page}[page]
+        if self.stack.currentWidget() is not current:
+            self.stack.setCurrentWidget(current)
+            QTimer.singleShot(0, self.fit)
+        if page != "welcome" or ctl.status not in ("off", "error"):
+            self.notice.setText("")
         self._update_status()
-        online = ctl.status == "online"
-        for i in range(3):
-            self.tabs.setTabEnabled(i, online)
-        if not s.mp_enabled:
-            self.banner.setText("Online play is off. TigerPet works fully offline; turn it on in Settings when you want to play with friends.")
-            self.tabs.setCurrentIndex(3)
-        elif ctl.status == "error":
-            self.banner.setText(f"Could not connect: {ctl.detail}. Your pet keeps working offline.")
-        elif ctl.status == "reconnecting":
-            self.banner.setText("Connection lost. Your pet keeps working while TigerPet reconnects.")
+        self.face.setPixmap(self._icon(s.skin))
+        self.name_label.setText(s.name)
+        ok, why = self._can_host
+        self.start_btn.setEnabled(ok)
+        self.start_reason.setText("" if ok else f"Starting a playdate isn't available here: {why}.")
+        self.start_reason.setVisible(not ok)
+        self.notice.setVisible(bool(self.notice.text()))
+        if page == "playdate":
+            self._refresh_playdate(st)
         else:
-            self.banner.setText("")
-        for widget, value in ((self.enable, s.mp_enabled), (self.insecure, s.mp_allow_insecure),
-                              (self.social, s.mp_social)):
-            widget.blockSignals(True)
-            widget.setChecked(value)
-            widget.blockSignals(False)
-        if not self.server_edit.hasFocus():
-            self.server_edit.setText(s.mp_server)
-        for combo, value in ((self.invites_policy, s.mp_invites), (self.visits_policy, s.mp_visits)):
-            combo.setCurrentIndex(max(0, combo.findData(value)))
-        self.my_code.setText(f"Your friend code: <b>{st.you.get('code', '—')}</b>")
-        self._fill_friends(st)
-        self._fill_rooms(st)
-        self._fill_blocked(st)
-        self.scene_log.setPlainText("\n".join(
-            f"{', '.join(st.pet_name_of(u) for u in sc.get('users', []))}: {sc.get('kind', '').replace('_', ' ')}"
-            for sc in st.scenes[-6:]))
+            self.setWindowTitle("TigerPet Online")
+        if self.settings_dialog is not None and self.settings_dialog.isVisible():
+            self.settings_dialog.refresh()
 
-    def _keep_selection(self, lst: QListWidget, build) -> None:
-        keep = _selected_id(lst) if lst is not self.blocked else None
+    def _refresh_playdate(self, st) -> None:
+        ctl = self.ctl
+        pd = ctl.playdate
+        room = st.room
+        title = pd.get("name") or (room or {}).get("name") or ("Your playdate" if pd else "Online")
+        self.title.setText(title)
+        self.setWindowTitle(title)
+        code = pd.get("code") or (room or {}).get("code", "")
+        self.code_label.setText(f"Code  <b style='font-size:16px; letter-spacing:2px'>{code}</b>" if code
+                                else "Getting your code…" if pd else "")
+        self.code_row.setVisible(bool(pd) or room is not None)
+        self.copy_link.setVisible(bool(pd))
+        self.copy_link.setEnabled(bool(code))
+        self.server_row.setVisible(not pd and room is None and ctl.status == "online")
+        self._fill_here(st)
+        in_room = room is not None
+        self.chat.setVisible(in_room)
+        self.together.setVisible(in_room)
+        self.friends.setVisible(ctl.status == "online")
+        self._fill_chat()
+        self._fill_together(st)
+        self._fill_friends(st)
+        role = pd.get("role")
+        if role == "host" or ctl.hosting is not None:
+            leave = "End playdate"
+        elif role:
+            leave = "Leave"
+        else:
+            leave = "Leave room" if in_room else "Disconnect"
+        self.leave_btn.setText(leave)
+        self.home_btn.setVisible(st.visiting)
+
+    def _fill_here(self, st) -> None:
+        me = st.you.get("id")
+        members = (st.room or {}).get("members", [])
+        key = tuple((m["id"], m["name"], m["skin"], m.get("connected", True)) for m in members)
+        if key == self._here_key:
+            return
+        self._here_key = key
+        while self.here_row.count():
+            item = self.here_row.takeAt(0)
+            if item.widget() is not None:
+                item.widget().deleteLater()
+        self._here = []
+        if not members:
+            return
+        self.here_row.addWidget(QLabel("Here:"))
+        for m in members:
+            name = f"{m['name']} (you)" if m["id"] == me else m["name"]
+            if not m.get("connected", True):
+                name += " – reconnecting"
+            self._here.append(name)
+            icon = QLabel()
+            icon.setPixmap(self._icon(m["skin"]))
+            self.here_row.addWidget(icon)
+            self.here_row.addWidget(QLabel(name))
+        self.here_row.addStretch(1)
+
+    def _fill_chat(self) -> None:
+        st = self.ctl.state
+        text = "\n".join(f"{m['name']}: {m['text']}" for m in st.chat[-30:])
+        if self.chat_log.toPlainText() != text:
+            self.chat_log.setPlainText(text)
+            bar = self.chat_log.verticalScrollBar()
+            bar.setValue(bar.maximum())
+        others = st.other_members()
+        choices = ([("Everyone here", "*")] if len(others) > 1 else []) + [(m["name"], m["id"]) for m in others]
+        if [(self.chat_to.itemText(i), self.chat_to.itemData(i)) for i in range(self.chat_to.count())] != choices:
+            keep = self.chat_to.currentData()
+            self.chat_to.clear()
+            for label, data in choices:
+                self.chat_to.addItem(label, data)
+            self.chat_to.setCurrentIndex(max(0, self.chat_to.findData(keep)))
+        self.chat_to.setVisible(len(choices) > 1)
+        self.chat_send.setEnabled(bool(choices))
+
+    def _fill_together(self, st) -> None:
+        host = st.is_host
+        for b in self.activity_buttons.values():
+            b.setEnabled(host)
+        self.minutes.setEnabled(host)
+        self.stop_btn.setEnabled(host)
+        if host:
+            self.together_note.setText("Everyone's pets join in.")
+        else:
+            who = st.name_of(st.room["host"]) if st.room else "the host"
+            self.together_note.setText(f"{who} started this playdate, so {who} picks what everyone does together.")
+
+    def _fill_friends(self, st) -> None:
+        now = self.ctl.now()
+
+        def build_requests():
+            for r in st.incoming:
+                self._add(self.requests, f"{r['name']} wants to be friends", ("friend", r["id"]))
+            for iid, inv in st.invites.items():
+                left = max(0, int(inv.get("expires", now) - now))
+                self._add(self.requests, f"{self.ctl._invite_text(inv)} ({left} s)", ("invite", iid))
+        self._keep(self.requests, build_requests)
+        waiting = self.requests.count()
+        for w in (self.requests_label, self.requests, self.requests_row):
+            w.setVisible(waiting > 0)
+        self.friends.set_badge(waiting)
+
+        def build_people():
+            for m in st.other_members():
+                if not st.friend(m["id"]):
+                    self._add(self.people_here, m["name"], m["id"])
+        self._keep(self.people_here, build_people)
+        has_people = self.people_here.count() > 0
+        self.people_label.setVisible(has_people)
+        self.people_row.setVisible(has_people)
+        here = {m["id"] for m in st.other_members()}
+
+        def build_friends():
+            for f in st.friends:
+                where = "here" if f["id"] in here else "online" if f.get("online") else "away"
+                self._add(self.friends_list, f"{f['name']} · {level_name(f['level'])} · {where}", f["id"])
+        self._keep(self.friends_list, build_friends)
+        self.friends_row.setVisible(self.friends_list.count() > 0)
+        self.no_friends.setVisible(self.friends_list.count() == 0)
+        self.friends_list.setMaximumHeight(min(110, 8 + 22 * max(1, self.friends_list.count())))
+        self.people_here.setMaximumHeight(min(60, 8 + 22 * max(1, self.people_here.count())))
+        self.my_code.setText(f"Your code: <b>{st.you.get('code', '—')}</b>")
+
+    def _keep(self, lst: QListWidget, build) -> None:
+        current = lst.currentItem()
+        keep = current.data(Qt.ItemDataRole.UserRole) if current else None
         lst.clear()
         build()
-        if keep:
-            for i in range(lst.count()):
-                if lst.item(i).data(Qt.ItemDataRole.UserRole) == keep:
-                    lst.setCurrentRow(i)
+        for i in range(lst.count()):
+            if lst.item(i).data(Qt.ItemDataRole.UserRole) == keep:
+                lst.setCurrentRow(i)
 
     @staticmethod
     def _add(lst: QListWidget, text: str, data) -> None:
@@ -486,59 +837,7 @@ class MultiplayerWindow(QWidget):
         item.setData(Qt.ItemDataRole.UserRole, data)
         lst.addItem(item)
 
-    def _fill_friends(self, st) -> None:
-        def build_in():
-            for r in st.incoming:
-                self._add(self.incoming, f"{r['name']} wants to be friends", r["id"])
-        self._keep_selection(self.incoming, build_in)
-
-        def build_friends():
-            for f in st.friends:
-                state = "in a room" if f.get("room") else "online" if f.get("online") else "offline"
-                self._add(self.friends, f"{f['name']} · {level_name(f['level'])} · {state}", f["id"])
-        self._keep_selection(self.friends, build_friends)
-        self.gift_to.clear()
-        for m in st.other_members():
-            self.gift_to.addItem(m["pet"], m["id"])
-
-    def _fill_rooms(self, st) -> None:
-        now = self.ctl.now()
-
-        def build_inv():
-            for iid, inv in st.invites.items():
-                left = max(0, int(inv.get("expires", now) - now))
-                self._add(self.invites, f"{self.ctl._invite_text(inv)} ({left} s)", iid)
-        self._keep_selection(self.invites, build_inv)
-        room = st.room
-        in_room, is_host = room is not None, st.is_host
-        self.room_box.setTitle(room["name"] if in_room else "Not in a room")
-        if in_room:
-            kind = "Visit" if room["kind"] == "visit" else "Room"
-            self.room_info.setText(f"{kind} code: <b>{room['code']}</b> · {len(room['members'])}/{room['max']} pets")
-            self.access.setCurrentIndex(max(0, self.access.findData(room["access"])))
-        else:
-            self.room_info.setText("Create a room, join with a code, or accept an invitation.")
-
-        def build_members():
-            for m in (room or {}).get("members", []):
-                tag = {"host": " (host)", "visitor": " (visiting)"}.get(m["role"], "")
-                state = "" if m["connected"] else " – reconnecting"
-                self._add(self.members, f"{m['pet']}{tag}{state}", m["id"])
-        self._keep_selection(self.members, build_members)
-        visit = in_room and room["kind"] == "visit"
-        for w, on in ((self.access, is_host and not visit), (self.kick, is_host), (self.transfer, is_host and not visit),
-                      (self.close_btn, is_host), (self.leave_btn, in_room and not is_host),
-                      (self.home_btn, visit)):
-            w.setEnabled(bool(on))
-        for b in self.activity_buttons:
-            b.setEnabled(in_room)
-
-    def _fill_blocked(self, st) -> None:
-        self.blocked.clear()
-        for b in st.blocked:
-            self._add(self.blocked, f"{b['name']} (blocked)", ("unblock", b["id"]))
-        for m in st.muted:
-            self._add(self.blocked, f"{m['name']} (muted)", ("unmute", m["id"]))
-
     def closeEvent(self, event) -> None:
+        self.scan_timer.stop()
+        self._join_open = False
         event.accept()

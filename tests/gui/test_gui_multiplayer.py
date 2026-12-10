@@ -108,16 +108,13 @@ def test_offline_start_loads_no_networking(make_online_app):
     assert "tigerpet.mp" not in sys.modules or app.mp is None
 
 
-def test_online_is_opt_in_and_window_opens_with_tabs_locked(make_online_app):
+def test_online_is_opt_in_and_the_window_opens_without_connecting(make_online_app):
     app = make_online_app("Solo", server=False)
     app.open_online()
     win = app.mp.window
     pump(100)
-    assert win.isVisible()
-    assert [win.tabs.tabText(i) for i in range(win.tabs.count())] == ["Friends", "Rooms", "Activities", "Settings"]
-    assert not any(win.tabs.isTabEnabled(i) for i in range(3)) and win.tabs.isTabEnabled(3)
-    assert "off" in win.banner.text().lower()
-    assert app.mp.status == "off" and app.mp.client is None
+    assert win.isVisible() and win.page() == "welcome"
+    assert app.mp.status == "off" and app.mp.client is None and app.mp.hosting is None
     win.close()
 
 

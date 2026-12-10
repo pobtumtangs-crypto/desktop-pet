@@ -31,6 +31,7 @@ from tigerpet.net.invite import InviteError, parse_code
 from tigerpet.net.client import FATAL, NetClient
 from tigerpet.net.mapping import height_to_logical, height_to_screen, x_to_logical, x_to_screen
 from tigerpet.net.model import MultiplayerState, Pose
+from tigerpet.net.recent import RecentPlaydates
 from tigerpet.pet import CANVAS_TOP, FALLBACK_ANIMATION
 from tigerpet.skin import DEFAULT_SKIN, SkinError, load_manifest, skin_dir_for
 from tigerpet.ui.stage import Item, StageWindow
@@ -89,6 +90,7 @@ class MultiplayerController:
         self.state = MultiplayerState()
         self.client: NetClient | None = None
         self.store = AccountStore(app.store.path.parent)
+        self.recent = RecentPlaydates(app.store.path.parent)
         self.status = "off"              # off | connecting | online | reconnecting | error
         self.detail = ""
         self.stage: StageWindow | None = None
@@ -470,6 +472,26 @@ class MultiplayerController:
         self.store.delete()
         self.disconnect("account deleted")
 
+    def delete_online_data(self) -> None:
+        """Everything online this computer keeps: accounts, remembered playdates, the hosted playdate's data."""
+        if self.hosting is not None:
+            self.end_playdate()
+        self.playdate = {}                            # a guest stops here too; no re-sign-up afterwards
+        self._after_welcome = None
+        self.delete_account()
+        try:
+            self.store.path.unlink()
+        except OSError:
+            pass
+        self.recent.clear()
+        base = self.app.store.path.parent / "playdate.db"
+        for suffix in ("", "-wal", "-shm"):
+            try:
+                base.with_name(base.name + suffix).unlink()
+            except OSError:
+                pass
+        self.disconnect("online data deleted")
+
     def _set_status(self, status: str, detail: str = "") -> None:
         if (status, detail) != (self.status, self.detail):
             self.status, self.detail = status, detail
@@ -556,6 +578,10 @@ class MultiplayerController:
                 self.playdate.update(code=room["code"], name=room.get("name", ""))
                 if self.playdate.get("role") == "guest":
                     self.playdate["host_name"] = self.state.name_of(room["host"])
+                    if not self.playdate.get("remembered"):
+                        self.playdate["remembered"] = True
+                        self.recent.remember(room.get("name") or "Playdate", self.playdate["host"],
+                                             self.playdate["port"])
         elif event == "play_with":
             if not payload.get("ok"):
                 self._puzzled()

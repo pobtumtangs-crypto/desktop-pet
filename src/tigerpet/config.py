@@ -52,6 +52,7 @@ class Settings:
     mp_social: bool = True             # let pets start friendly scenes with each other
     mp_invites: str = "friends"        # who may invite us: friends | nobody
     mp_visits: str = "ask"             # desktop visit requests: ask | nobody
+    mp_firewall_noted: bool = False    # the "press Allow" hint before first hosting was shown
     # Last position (feet x and screen name) so the pet comes back where it was.
     last_x: float | None = None
     last_screen: str | None = None

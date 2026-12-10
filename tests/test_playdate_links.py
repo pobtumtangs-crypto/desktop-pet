@@ -149,3 +149,63 @@ def test_an_old_single_account_file_still_loads(tmp_path):
     store = AccountStore(tmp_path)
     assert store.load("https://pets.example").user == "u" * 32
     assert store.load().server == "https://pets.example"
+
+
+# ------------------------------------------------------------------ invite address, recent playdates
+def test_lan_address_is_an_ip_this_computer_can_be_reached_on():
+    import ipaddress
+
+    from tigerpet.net.host import lan_address
+    ip = ipaddress.ip_address(lan_address())
+    assert ip.version == 4 and not ip.is_unspecified and not ip.is_multicast
+
+
+def test_recent_playdates_newest_first_without_duplicates(tmp_path):
+    from tigerpet.net.recent import RecentPlaydates
+    r = RecentPlaydates(tmp_path)
+    assert r.load() == []
+    r.remember("Mia's playdate", "192.168.1.20", 8765)
+    r.remember("Sam's playdate", "100.101.1.2", 8766)
+    r.remember("Mia's playdate", "192.168.1.20", 8765)
+    assert [(p["name"], p["host"], p["port"]) for p in RecentPlaydates(tmp_path).load()] == [
+        ("Mia's playdate", "192.168.1.20", 8765), ("Sam's playdate", "100.101.1.2", 8766)]
+    for i in range(10):
+        r.remember(f"P{i}", f"10.0.0.{i + 1}", 8765)
+    assert len(r.load()) == 5
+
+
+@pytest.mark.parametrize("junk", ["not json", "[1, 2]", '{"x": 1}',
+                                  '[{"name": "A", "host": "evil host/../", "port": 8765}]',
+                                  '[{"name": "A", "host": "10.0.0.1", "port": 99999}]'])
+def test_recent_playdates_ignore_a_damaged_file(tmp_path, junk):
+    from tigerpet.net.recent import RecentPlaydates
+    r = RecentPlaydates(tmp_path)
+    r.path.write_text(junk, encoding="utf-8")
+    assert r.load() == []
+    r.remember("Mia's playdate", "192.168.1.20", 8765)
+    assert len(r.load()) == 1
+
+
+def test_recent_playdates_can_be_forgotten(tmp_path):
+    from tigerpet.net.recent import RecentPlaydates
+    r = RecentPlaydates(tmp_path)
+    r.remember("Mia's playdate", "192.168.1.20", 8765)
+    r.clear()
+    assert r.load() == [] and not r.path.exists()
+
+
+@pytest.mark.skipif(not hasattr(socket, "SO_REUSEADDR") or __import__("sys").platform.startswith("win"),
+                    reason="TIME_WAIT reuse is a POSIX behaviour")
+def test_a_port_that_just_ended_a_playdate_counts_as_free():
+    from tigerpet.net.host import _port_free
+    srv = socket.socket()
+    srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    srv.bind(("127.0.0.1", 0))
+    srv.listen(1)
+    port = srv.getsockname()[1]
+    cli = socket.create_connection(("127.0.0.1", port))
+    conn, _ = srv.accept()
+    conn.close()                 # the server side closes first: its port sits in TIME_WAIT
+    cli.close()
+    srv.close()
+    assert _port_free(port)

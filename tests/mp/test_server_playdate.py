@@ -139,3 +139,65 @@ def test_hosting_twice_is_refused(tmp_path):
             h.start("Mia")
     finally:
         h.stop()
+
+
+# --------------------------------------------------------------- people in the same playdate
+async def two_in_a_room(server):
+    host, room = await open_room(server)
+    guest = TestClient(server, server.register("Ben", key=server.cfg.registration_key))
+    await guest.connect()
+    await guest.request(t="room_join", code=room["code"])
+    await host.expect("room", where=lambda m: m["room"] and len(m["room"]["members"]) == 2)
+    return host, guest
+
+
+def test_people_in_the_same_playdate_can_chat_and_give_without_being_friends(make_server):
+    s = make_server(registration_key="k" * 20)
+
+    async def go():
+        host, guest = await two_in_a_room(s)
+        assert (await guest.request(t="say", to=host.id, text="hi Mia"))["t"] == "ok"
+        assert (await host.expect("message"))["text"] == "hi Mia"
+        assert (await guest.request(t="gift", to=host.id, item="fish"))["t"] == "ok"
+        assert (await host.expect("gift"))["item"] == "fish"
+        await guest.request(t="room_leave")
+        assert (await guest.request(t="say", to=host.id, text="still?"))["code"] == "not_friends"
+        await close_all(guest, host)
+    run(go())
+
+
+def test_a_block_stops_chat_inside_a_playdate(make_server):
+    s = make_server(registration_key="k" * 20)
+
+    async def go():
+        host, guest = await two_in_a_room(s)
+        await host.request(t="block", user=guest.id)
+        assert (await guest.request(t="say", to=host.id, text="hey"))["code"] == "not_friends"
+        await close_all(guest, host)
+    run(go())
+
+
+def test_be_friends_with_someone_in_the_playdate_without_their_code(make_server):
+    s = make_server(registration_key="k" * 20)
+
+    async def go():
+        host, guest = await two_in_a_room(s)
+        assert (await guest.request(t="friend_request", user=host.id))["result"] == "sent"
+        await host.expect("friends", where=lambda m: any(r["id"] == guest.id for r in m.get("incoming", [])))
+        await host.request(t="friend_accept", user=guest.id)
+        await guest.expect("friends", where=lambda m: any(f["id"] == host.id for f in m.get("friends", [])))
+        assert (await guest.request(t="friend_request"))["code"] == "missing_field"
+        await close_all(guest, host)
+    run(go())
+
+
+def test_be_friends_by_id_needs_the_same_room(make_server):
+    s = make_server(registration_key="k" * 20)
+
+    async def go():
+        host, _ = await open_room(s)
+        other = TestClient(s, s.register("Cy", key=s.cfg.registration_key))
+        await other.connect()
+        assert (await other.request(t="friend_request", user=host.id))["code"] == "not_a_member"
+        await close_all(other, host)
+    run(go())

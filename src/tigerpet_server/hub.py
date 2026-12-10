@@ -417,9 +417,16 @@ class Hub:
 
     # ================================================================== friends
     def h_friend_request(self, conn, msg):
-        target = self.db.user_by_code(msg["code"])
-        if target is None:
-            raise ProtocolError("no_such_code")
+        if "code" in msg:
+            target = self.db.user_by_code(msg["code"])
+            if target is None:
+                raise ProtocolError("no_such_code")
+        elif "user" in msg:
+            if not self._same_room(conn.uid, msg["user"]):
+                raise ProtocolError("not_a_member")
+            target = self.db.user(msg["user"])
+        else:
+            raise ProtocolError("missing_field", "code")
         result = self.db.send_request(conn.uid, target["id"])
         if result == "self":
             raise ProtocolError("that_is_you")
@@ -491,6 +498,11 @@ class Hub:
     def _room_of(self, uid: str) -> Room | None:
         rid = self.member_room.get(uid)
         return self.rooms.get(rid) if rid else None
+
+    def _same_room(self, a: str, b: str) -> bool:
+        """True while both are in the same room (people in one playdate may chat without being friends)."""
+        rid = self.member_room.get(a)
+        return rid is not None and rid == self.member_room.get(b)
 
     def _new_code(self) -> str:
         while True:
@@ -803,7 +815,8 @@ class Hub:
         target = msg["to"]
         if target == conn.uid:
             raise ProtocolError("that_is_you")
-        if not self.db.are_friends(conn.uid, target) or self.db.has_block(conn.uid, target):
+        close = self.db.are_friends(conn.uid, target) or self._same_room(conn.uid, target)
+        if not close or self.db.has_block(conn.uid, target):
             raise ProtocolError("not_friends")
         if target not in self.conns:
             raise ProtocolError("offline")
@@ -816,7 +829,7 @@ class Hub:
         room = self._room_of(conn.uid)
         if room is None or msg["to"] not in room.members or msg["to"] == conn.uid:
             raise ProtocolError("not_a_member")
-        if not self.db.are_friends(conn.uid, msg["to"]):
+        if self.db.has_block(conn.uid, msg["to"]):
             raise ProtocolError("not_friends")
         payload = dumps({"t": "gift", "from": conn.uid, "to": msg["to"], "item": msg["item"]})
         for uid in room.members:

@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import secrets
 import socket
+import sys
 import threading
 import time
 from dataclasses import dataclass
@@ -44,9 +45,30 @@ def available() -> tuple[bool, str]:
     return True, ""
 
 
+def lan_address() -> str:
+    """This computer's address on the local network, for invite links (127.0.0.1 if there is none).
+
+    Connecting a UDP socket sends nothing; it only asks the system which interface it would use.
+    """
+    for probe in ("10.255.255.255", "192.168.255.255"):
+        try:
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+                s.connect((probe, 9))
+                ip = s.getsockname()[0]
+            if ip and not ip.startswith("0."):
+                return ip
+        except OSError:
+            continue
+    return "127.0.0.1"
+
+
 def _port_free(port: int) -> bool:
     s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     try:
+        if not sys.platform.startswith("win"):
+            # uvicorn binds with SO_REUSEADDR, so a port whose last playdate just ended (connections
+            # still in TIME_WAIT) is free for it; on Windows that option would mean sharing a live port
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         s.bind(("0.0.0.0", port))
         return True
     except OSError:

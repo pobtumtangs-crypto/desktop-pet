@@ -61,4 +61,5 @@ except ImportError:                       # the server stack (Python 3.11+) is n
 
 # Tests that need the server stack are skipped, not failed, where it is missing (CI's Python 3.10 job).
 collect_ignore_glob = [] if SERVER_STACK else [
-    "mp/test_server_*.py", "mp/test_client_net.py", "gui/test_gui_multiplayer.py", "gui/test_gui_playdate.py"]
+    "mp/test_server_*.py", "mp/test_client_net.py", "gui/test_gui_multiplayer.py", "gui/test_gui_playdate.py",
+    "gui/test_gui_online_window.py"]

@@ -155,7 +155,7 @@ CLIENT_SCHEMAS: dict[str, dict[str, tuple[Check, bool]]] = {
     "settings": {"invites": (one_of(*INVITE_POLICIES), False),
                  "visits": (one_of(*VISIT_POLICIES), False),
                  "social": (boolean, False)},
-    "friend_request": {"code": (friend_code, True)},
+    "friend_request": {"code": (friend_code, False), "user": (uid, False)},   # user: someone in your room
     "friend_accept": {"user": (uid, True)},
     "friend_decline": {"user": (uid, True)},
     "friend_remove": {"user": (uid, True)},
