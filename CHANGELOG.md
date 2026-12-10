@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.2.1
 
 - **Playdates with a friend far away, using Tailscale.** When Tailscale is running, the playdate page
   has **Copy link for a friend far away** (a link with your Tailscale address). Without it, **Friend

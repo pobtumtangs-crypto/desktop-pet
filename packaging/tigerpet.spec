@@ -11,7 +11,7 @@ from PyInstaller.utils.hooks import collect_data_files, collect_submodules
 ROOT = Path(SPECPATH).parent
 SRC = ROOT / "src"
 ICONS = ROOT / "packaging" / "icons"
-VERSION = "1.2.0"
+VERSION = "1.2.1"
 
 # Only the Qt modules TigerPet uses are bundled.
 EXCLUDES = [
